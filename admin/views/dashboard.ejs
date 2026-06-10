@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dashboard – QuickMechanic Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+  /* Ticker */
+  .rev-ticker { display:flex; align-items:center; gap:8px; overflow:hidden; }
+  @keyframes tickUp { 0%{transform:translateY(100%);opacity:0} 100%{transform:translateY(0);opacity:1} }
+  .tick-val { animation:tickUp 0.4s ease; }
+
+  /* Kanban */
+  .kanban-col { flex:1; min-width:200px; background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; border:1px solid var(--border); }
+  .kanban-col-hdr { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; }
+  .kanban-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; transition:transform 0.15s,box-shadow 0.15s; }
+  .kanban-card:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,0.2); }
+  @keyframes kanbanIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+  .kanban-card.new-card { animation:kanbanIn 0.3s ease; }
+
+  /* Activity feed */
+  .feed-item { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); }
+  @keyframes feedIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+  .feed-item.new { animation:feedIn 0.35s ease; }
+
+  /* Map pin */
+  .live-pin { width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.8rem; border:2px solid white; box-shadow:0 2px 8px rgba(0,0,0,0.3); }
+
+  /* Revenue counter */
+  @keyframes revPulse { 0%{color:white} 50%{color:#22c55e} 100%{color:white} }
+  .rev-flash { animation:revPulse 0.6s ease; }
+
+  /* Heat badge */
+  .heat-high { background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.2); }
+  .heat-mid  { background:rgba(245,158,11,0.12); color:#fde68a; border:1px solid rgba(245,158,11,0.2); }
+  .heat-low  { background:rgba(34,197,94,0.12);  color:#86efac; border:1px solid rgba(34,197,94,0.2); }
+
+  /* Repair progress bar */
+  @keyframes repairBar { from{width:0%} }
+  .repair-bar { height:4px; border-radius:99px; background:linear-gradient(90deg,#f97316,#fbbf24); animation:repairBar 0.4s ease; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+<%- include('partials/sidebar',{active:'dashboard'}) %>
+<main class="main-content" style="overflow-x:hidden;">
+
+  <!-- ── TOP BAR ── -->
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px;" class="fade-up">
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:800;color:white;">Operations Dashboard</h1>
+      <p style="color:var(--muted);font-size:0.82rem;margin-top:2px;"><%= new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}) %></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div id="liveIndicator" style="display:flex;align-items:center;gap:7px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);border-radius:99px;padding:6px 14px;">
+        <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;animation:livePulse 1.5s ease-in-out infinite;display:inline-block;"></span>
+        <span style="color:#22c55e;font-size:0.75rem;font-weight:700;" id="liveLabel">Live · auto-updates every 10s</span>
+      </div>
+      <div style="font-size:0.68rem;color:var(--muted2);font-family:'JetBrains Mono',monospace;" id="clockEl">--:--:--</div>
+    </div>
+  </div>
+
+  <!-- ── STAT CARDS with REVENUE TICKER ── -->
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:20px;" class="fade-up">
+    <% [
+      {i:'📋',v:stats.total,      l:'Total',      c:'#3b82f6', bg:'rgba(59,130,246,0.1)',  k:'total'},
+      {i:'⏳',v:stats.pending,    l:'Pending',    c:'#f59e0b', bg:'rgba(245,158,11,0.1)',  k:'pending'},
+      {i:'🔧',v:stats.accepted,   l:'Active',     c:'#60a5fa', bg:'rgba(96,165,250,0.1)',  k:'accepted'},
+      {i:'✅',v:stats.completed,  l:'Done',       c:'#22c55e', bg:'rgba(34,197,94,0.1)',   k:'completed'},
+      {i:'💰',v:stats.revenue,    l:'Revenue ₹',  c:'#a78bfa', bg:'rgba(167,139,250,0.1)', k:'revenue'},
+      {i:'👥',v:stats.users,      l:'Customers',  c:'#f472b6', bg:'rgba(244,114,182,0.1)', k:'users'},
+      {i:'⭐',v:stats.avg_rating||'—', l:'Avg Rating', c:'#fbbf24', bg:'rgba(251,191,36,0.1)', k:'avg_rating'},
+    ].forEach(s=>{ %>
+    <div class="stat-card" style="cursor:default;position:relative;overflow:hidden;" id="stat_<%= s.k %>">
+      <div class="stat-icon" style="background:<%= s.bg %>;"><%= s.i %></div>
+      <div class="stat-value" style="color:<%= s.c %>;font-size:1.2rem;line-height:1.1;" id="statval_<%= s.k %>">
+        <% if(s.k==='revenue'){%><span class="rev-ticker"><span id="revVal"><%= s.v %></span></span><%}else{%><%= s.v||'—' %><%}%>
+      </div>
+      <div class="stat-label"><%= s.l %></div>
+    </div>
+    <% }) %>
+  </div>
+
+  <!-- Urgent banner -->
+  <div id="urgentBanner" style="display:none;margin-bottom:16px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:12px 16px;align-items:center;gap:10px;" class="fade-up">
+    <span style="animation:blink 0.8s infinite;font-size:1.1rem;">🚨</span>
+    <span style="color:#fca5a5;font-weight:600;font-size:0.88rem;" id="urgentText">Urgent requests waiting!</span>
+    <a href="/requests" style="margin-left:auto;color:#3b82f6;font-size:0.78rem;text-decoration:none;font-weight:600;flex-shrink:0;">View all →</a>
+  </div>
+
+  <!-- ── ROW 1: KANBAN + ACTIVITY + MINI MAP ── -->
+  <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-bottom:14px;" class="fade-up">
+
+    <!-- KANBAN BOARD -->
+    <div class="panel" style="min-height:340px;">
+      <div class="panel-header">
+        <span class="panel-title">📋 Live Request Board</span>
+        <div style="display:flex;align-items:center;gap:7px;">
+          <span style="width:6px;height:6px;background:#22c55e;border-radius:50%;animation:livePulse 1.5s infinite;"></span>
+          <a href="/requests" class="panel-link">All →</a>
+        </div>
+      </div>
+      <div style="padding:12px;display:flex;gap:10px;overflow-x:auto;" id="kanbanBoard">
+        <div class="kanban-col">
+          <div class="kanban-col-hdr" style="color:#f59e0b;">
+            <span>⏳ Pending</span>
+            <span style="background:rgba(245,158,11,0.15);color:#f59e0b;border-radius:99px;padding:1px 7px;font-size:0.7rem;" id="cnt_pending"><%= requests.filter(r=>r.status==='Pending').length %></span>
+          </div>
+          <div id="col_pending">
+            <% requests.filter(r=>r.status==='Pending').slice(0,5).forEach(r=>{ %>
+            <div class="kanban-card" onclick="window.location='/request/<%= r.id %>'" id="kcard_<%= r.id %>">
+              <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                <span style="font-size:0.7rem;color:var(--accent);font-weight:700;">#<%= r.id %></span>
+                <% if(r.urgency==='urgent'){%><span style="font-size:0.6rem;background:rgba(239,68,68,0.15);color:#fca5a5;border-radius:99px;padding:1px 5px;font-weight:700;">🔴 URG</span><%}%>
+              </div>
+              <div style="font-weight:700;font-size:0.82rem;color:var(--text);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.name %></div>
+              <div style="font-size:0.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.vehicle_type %> · <%= r.problem.substring(0,22) %></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;">
+                <span style="font-size:0.8rem;font-weight:700;color:#f59e0b;">₹<%= r.price %></span>
+                <button onclick="event.stopPropagation();upd(<%= r.id %>,'Accepted',this)" class="btn btn-blue btn-sm" style="padding:3px 8px;font-size:0.68rem;">⚡ Accept</button>
+              </div>
+            </div>
+            <% }) %>
+            <% if(!requests.filter(r=>r.status==='Pending').length){ %>
+            <div style="text-align:center;padding:20px 0;color:var(--muted2);font-size:0.8rem;">🎉 All clear!</div>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="kanban-col">
+          <div class="kanban-col-hdr" style="color:#60a5fa;">
+            <span>🔧 Active</span>
+            <span style="background:rgba(96,165,250,0.15);color:#60a5fa;border-radius:99px;padding:1px 7px;font-size:0.7rem;" id="cnt_accepted"><%= requests.filter(r=>r.status==='Accepted').length %></span>
+          </div>
+          <div id="col_accepted">
+            <% requests.filter(r=>r.status==='Accepted').slice(0,5).forEach(r=>{ %>
+            <div class="kanban-card" onclick="window.location='/request/<%= r.id %>'" id="kcard_<%= r.id %>">
+              <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                <span style="font-size:0.7rem;color:var(--accent);font-weight:700;">#<%= r.id %></span>
+                <span style="font-size:0.6rem;color:#60a5fa;font-weight:600;">🏍️ En route</span>
+              </div>
+              <div style="font-weight:700;font-size:0.82rem;color:var(--text);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.name %></div>
+              <div style="font-size:0.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.vehicle_type %> · <%= r.problem.substring(0,22) %></div>
+              <div style="margin-top:7px;">
+                <div class="repair-bar" id="repbar_<%= r.id %>" style="width:30%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+                <span style="font-size:0.8rem;font-weight:700;color:#60a5fa;">₹<%= r.price %></span>
+                <button onclick="event.stopPropagation();upd(<%= r.id %>,'Completed',this)" class="btn btn-green btn-sm" style="padding:3px 8px;font-size:0.68rem;">✅ Done</button>
+              </div>
+            </div>
+            <% }) %>
+            <% if(!requests.filter(r=>r.status==='Accepted').length){ %>
+            <div style="text-align:center;padding:20px 0;color:var(--muted2);font-size:0.8rem;">No active jobs</div>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="kanban-col">
+          <div class="kanban-col-hdr" style="color:#22c55e;">
+            <span>✅ Done</span>
+            <span style="background:rgba(34,197,94,0.15);color:#22c55e;border-radius:99px;padding:1px 7px;font-size:0.7rem;" id="cnt_completed"><%= requests.filter(r=>r.status==='Completed').length %></span>
+          </div>
+          <div id="col_completed" style="max-height:280px;overflow-y:auto;">
+            <% requests.filter(r=>r.status==='Completed').slice(0,6).forEach(r=>{ %>
+            <div class="kanban-card" onclick="window.location='/request/<%= r.id %>'" id="kcard_<%= r.id %>">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                <span style="font-size:0.7rem;color:var(--accent);font-weight:700;">#<%= r.id %></span>
+                <span style="font-size:0.6rem;color:<%= r.payment_status==='paid'?'#22c55e':'#f59e0b' %>;font-weight:600;"><%= r.payment_status==='paid'?'💰 Paid':'⏳ Unpaid' %></span>
+              </div>
+              <div style="font-weight:600;font-size:0.8rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.name %> · ₹<%= r.price %></div>
+              <div style="font-size:0.7rem;color:var(--muted);margin-top:2px;"><%= r.vehicle_type %></div>
+            </div>
+            <% }) %>
+            <% if(!requests.filter(r=>r.status==='Completed').length){ %>
+            <div style="text-align:center;padding:20px 0;color:var(--muted2);font-size:0.8rem;">No completed jobs</div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVITY FEED -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">⚡ Live Activity</span></div>
+      <div style="padding:0 12px;max-height:310px;overflow-y:auto;" id="activityFeed">
+        <% requests.slice(0,8).forEach((r,i)=>{ %>
+        <div class="feed-item">
+          <div style="width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.85rem;background:<%= r.status==='Pending'?'rgba(245,158,11,0.12)':r.status==='Accepted'?'rgba(96,165,250,0.12)':'rgba(34,197,94,0.12)' %>;">
+            <%= r.status==='Pending'?'⏳':r.status==='Accepted'?'🔧':'✅' %>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.8rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= r.name %> — <%= r.vehicle_type %></div>
+            <div style="font-size:0.7rem;color:var(--muted);">#{%= r.id %} · <%= r.status %> · ₹<%= r.price %></div>
+            <div style="font-size:0.65rem;color:var(--muted2);margin-top:1px;"><%= new Date(r.created_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}) %></div>
+          </div>
+        </div>
+        <% }) %>
+        <% if(!requests.length){ %>
+        <div style="text-align:center;padding:40px 0;color:var(--muted2);font-size:0.82rem;">No activity yet</div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- MINI MAP -->
+    <div class="panel" style="overflow:hidden;padding:0;">
+      <div class="panel-header" style="padding:12px 14px;"><span class="panel-title">🗺️ Dispatch Map</span></div>
+      <div id="adminMap" style="height:280px;"></div>
+      <div style="padding:8px 14px;font-size:0.7rem;color:var(--muted2);display:flex;gap:10px;">
+        <span>🟠 Customers</span><span>🔵 Mechanics</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ROW 2: CHARTS + REVENUE ── -->
+  <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-bottom:14px;" class="fade-up">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">📈 Request Trend</span><span style="color:var(--muted2);font-size:0.72rem;" id="trendTotal">Total: <%= stats.total %></span></div>
+      <div style="padding:14px;height:180px;"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🚗 Vehicle Mix</span></div>
+      <div style="padding:12px;height:180px;display:flex;align-items:center;justify-content:center;"><canvas id="vehicleChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">💰 Revenue</span><span style="color:#22c55e;font-weight:700;font-size:0.82rem;" id="revLabel">₹<%= stats.revenue %></span></div>
+      <div style="padding:12px;height:180px;"><canvas id="revenueChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── ROW 3: TOP ISSUES + RATINGS ── -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;" class="fade-up">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🔩 Top Issues</span></div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:8px;">
+        <% topIssues.slice(0,6).forEach((issue,i)=>{ %>
+        <div style="display:grid;grid-template-columns:16px 1fr auto auto;gap:8px;align-items:center;">
+          <span style="font-size:0.68rem;color:var(--muted2);text-align:right;font-weight:700;"><%= i+1 %>.</span>
+          <div style="background:var(--border);border-radius:99px;height:7px;overflow:hidden;">
+            <div style="height:100%;border-radius:99px;background:linear-gradient(90deg,#3b82f6,#60a5fa);width:<%= Math.round((issue.count/(topIssues[0]?.count||1))*100) %>%;"></div>
+          </div>
+          <span style="font-size:0.72rem;color:var(--text);font-weight:700;min-width:20px;text-align:right;"><%= issue.count %></span>
+          <span style="font-size:0.68rem;color:var(--muted);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<%= issue.problem %>"><%= issue.problem.split(' ').slice(0,3).join(' ') %></span>
+        </div>
+        <% }) %>
+        <% if(!topIssues.length){ %><div style="color:var(--muted2);font-size:0.82rem;text-align:center;padding:16px;">No data yet</div><% } %>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">⭐ Reviews</span><a href="/ratings" class="panel-link">All →</a></div>
+      <div style="padding:12px;">
+        <!-- Rating summary bar -->
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div style="text-align:center;">
+            <div style="font-family:'Sora',sans-serif;font-size:2.4rem;font-weight:800;color:#fbbf24;line-height:1;"><%= avgRating.avg||'—' %></div>
+            <div style="color:#fbbf24;font-size:0.9rem;margin:2px 0;"><%= '★'.repeat(Math.round(avgRating.avg||0)) %><%= '☆'.repeat(5-Math.round(avgRating.avg||0)) %></div>
+            <div style="font-size:0.65rem;color:var(--muted2);">(<%= avgRating.total||0 %> reviews)</div>
+          </div>
+          <div style="flex:1;">
+            <% for(let s=5;s>=1;s--){ %>
+            <% const cnt=ratings.filter(r=>r.stars===s).length; const pct=avgRating.total?Math.round((cnt/avgRating.total)*100):0; %>
+            <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+              <span style="font-size:0.65rem;color:#fbbf24;width:12px;text-align:right;font-weight:700;"><%= s %>★</span>
+              <div style="flex:1;background:var(--border);border-radius:99px;height:5px;overflow:hidden;"><div style="height:100%;border-radius:99px;background:#fbbf24;width:<%= pct %>%;"></div></div>
+              <span style="font-size:0.62rem;color:var(--muted2);min-width:16px;"><%= cnt %></span>
+            </div>
+            <% } %>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0;">
+          <% ratings.slice(0,3).forEach(r=>{ %>
+          <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-weight:600;font-size:0.8rem;color:var(--text);"><%= r.user_name||'Customer' %></span>
+              <span style="color:#fbbf24;font-size:0.82rem;"><%= '★'.repeat(r.stars) %><%= '☆'.repeat(5-r.stars) %></span>
+            </div>
+            <% if(r.comment){ %><div style="font-size:0.72rem;color:var(--muted);font-style:italic;margin-top:2px;">"<%= r.comment.substring(0,60) %><%= r.comment.length>60?'…':'' %>"</div><% } %>
+          </div>
+          <% }) %>
+          <% if(!ratings.length){ %><div style="text-align:center;padding:20px;color:var(--muted2);font-size:0.8rem;">No reviews yet</div><% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- Toast container -->
+<div id="toastWrap" style="position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;"></div>
+
+<script>
+// ── CLOCK ─────────────────────────────────────────────────
+function tick() { document.getElementById('clockEl').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false}); }
+tick(); setInterval(tick, 1000);
+
+// ── SOCKET.IO ─────────────────────────────────────────────
+const socket = io();
+socket.emit('join_admin');
+socket.on('connect',    () => { setLive(true); });
+socket.on('disconnect', () => { setLive(false); });
+function setLive(on) {
+  const el = document.getElementById('liveLabel');
+  if (el) el.textContent = on ? 'Live · auto-updates every 10s' : 'Reconnecting…';
+}
+
+socket.on('dashboard_update', data => {
+  updateStats(data.stats);
+  updateKanban(data.requests);
+  updateActivity(data.requests);
+  updateMap(data.requests);
+});
+
+// ── STAT CARDS ────────────────────────────────────────────
+const statColors = {total:'#3b82f6',pending:'#f59e0b',accepted:'#60a5fa',completed:'#22c55e',revenue:'#a78bfa',users:'#f472b6',avg_rating:'#fbbf24'};
+function updateStats(s) {
+  Object.entries(s).forEach(([k,v]) => {
+    if (k==='revenue') {
+      const el = document.getElementById('revVal');
+      if (el && el.textContent !== String(v)) {
+        el.textContent = v;
+        el.closest('.stat-value').classList.add('rev-flash');
+        setTimeout(()=>el.closest('.stat-value')?.classList.remove('rev-flash'),700);
+        document.getElementById('revLabel').textContent = '₹'+v;
+      }
+      return;
+    }
+    const el = document.getElementById('statval_'+k);
+    if (el) {
+      const nv = v||'—';
+      if (el.textContent.trim() !== String(nv)) {
+        el.textContent = nv;
+        el.style.transition='color 0.3s'; el.style.color='white';
+        setTimeout(()=>el.style.color=statColors[k]||'white',350);
+      }
+    }
+  });
+  // Urgent banner
+  const ub = document.getElementById('urgentBanner');
+  if (s.pending>0) {
+    ub.style.display='flex';
+    document.getElementById('urgentText').textContent=`${s.pending} request(s) waiting for mechanic!`;
+  } else { ub.style.display='none'; }
+
+  document.getElementById('trendTotal').textContent='Total: '+s.total;
+}
+
+// ── KANBAN UPDATE ─────────────────────────────────────────
+const statusCols = {Pending:'col_pending',Accepted:'col_accepted',Completed:'col_completed'};
+const statusCnt  = {Pending:'cnt_pending',Accepted:'cnt_accepted',Completed:'cnt_completed'};
+
+function kanbanCardHTML(r) {
+  const isPending   = r.status==='Pending';
+  const isAccepted  = r.status==='Accepted';
+  const isCompleted = r.status==='Completed';
+  return `
+    <div class="kanban-card new-card" id="kcard_${r.id}" onclick="window.location='/request/${r.id}'">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-size:0.7rem;color:var(--accent);font-weight:700;">#${r.id}</span>
+        ${r.urgency==='urgent'?'<span style="font-size:0.6rem;background:rgba(239,68,68,0.15);color:#fca5a5;border-radius:99px;padding:1px 5px;font-weight:700;">🔴 URG</span>':''}
+        ${isAccepted?'<span style="font-size:0.6rem;color:#60a5fa;font-weight:600;">🏍️ En route</span>':''}
+        ${isCompleted?`<span style="font-size:0.6rem;color:${r.payment_status==='paid'?'#22c55e':'#f59e0b'};font-weight:600;">${r.payment_status==='paid'?'💰 Paid':'⏳ Unpaid'}</span>`:''}
+      </div>
+      <div style="font-weight:700;font-size:0.82rem;color:var(--text);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name)}</div>
+      <div style="font-size:0.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.vehicle_type)} · ${esc(r.problem)}</div>
+      ${isAccepted?'<div style="margin-top:6px;"><div class="repair-bar" style="width:40%;"></div></div>':''}
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+        <span style="font-size:0.8rem;font-weight:700;color:${isPending?'#f59e0b':isAccepted?'#60a5fa':'#22c55e'};">₹${r.price}</span>
+        ${isPending?`<button onclick="event.stopPropagation();upd(${r.id},'Accepted',this)" class="btn btn-blue btn-sm" style="padding:3px 8px;font-size:0.68rem;">⚡ Accept</button>`:''}
+        ${isAccepted?`<button onclick="event.stopPropagation();upd(${r.id},'Completed',this)" class="btn btn-green btn-sm" style="padding:3px 8px;font-size:0.68rem;">✅ Done</button>`:''}
+      </div>
+    </div>`;
+}
+
+function updateKanban(requests) {
+  const byStatus = {Pending:[],Accepted:[],Completed:[]};
+  requests.forEach(r => { if(byStatus[r.status]) byStatus[r.status].push(r); });
+
+  Object.entries(byStatus).forEach(([status, list]) => {
+    const colEl = document.getElementById(statusCols[status]);
+    const cntEl = document.getElementById(statusCnt[status]);
+    if (!colEl) return;
+    if (cntEl) cntEl.textContent = list.length;
+
+    // Re-render column
+    if (!list.length) {
+      colEl.innerHTML = `<div style="text-align:center;padding:20px 0;color:var(--muted2);font-size:0.8rem;">${status==='Pending'?'🎉 All clear!':status==='Accepted'?'No active jobs':'No completed jobs'}</div>`;
+      return;
+    }
+    colEl.innerHTML = list.slice(0,5).map(r=>kanbanCardHTML(r)).join('');
+  });
+}
+
+// ── ACTIVITY FEED ─────────────────────────────────────────
+let lastActivityIds = new Set(<%= JSON.stringify(requests.slice(0,8).map(r=>r.id)) %>);
+function updateActivity(requests) {
+  const feed = document.getElementById('activityFeed');
+  const newOnes = requests.filter(r => !lastActivityIds.has(r.id));
+  newOnes.forEach(r => { lastActivityIds.add(r.id); });
+
+  if (newOnes.length) {
+    newOnes.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'feed-item new';
+      const bg = r.status==='Pending'?'rgba(245,158,11,0.12)':r.status==='Accepted'?'rgba(96,165,250,0.12)':'rgba(34,197,94,0.12)';
+      const icon = r.status==='Pending'?'⏳':r.status==='Accepted'?'🔧':'✅';
+      div.innerHTML = `
+        <div style="width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.85rem;background:${bg};">${icon}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:0.8rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name)} — ${esc(r.vehicle_type)}</div>
+          <div style="font-size:0.7rem;color:var(--muted);">#${r.id} · ${r.status} · ₹${r.price}</div>
+          <div style="font-size:0.65rem;color:var(--muted2);">${new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div>
+        </div>`;
+      feed.prepend(div);
+      showToast(`${icon} New: #${r.id}`, `${r.name} · ${r.vehicle_type} · ₹${r.price}`, r.urgency==='urgent'?'warning':'info');
+    });
+    // Cap feed
+    while (feed.children.length > 12) feed.removeChild(feed.lastChild);
+  }
+}
+
+// ── ADMIN MAP ─────────────────────────────────────────────
+const adminMap = L.map('adminMap', {zoomControl:false, attributionControl:false}).setView([20.5937, 78.9629], 4);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(adminMap);
+const mapMarkers = {};
+
+function updateMap(requests) {
+  requests.forEach(r => {
+    if (!r.latitude || !r.longitude) return; // skip if no coords
+    const lat = r.latitude, lng = r.longitude;
+    const color = r.status==='Pending'?'#f59e0b':r.status==='Accepted'?'#2563eb':'#22c55e';
+    const icon  = L.divIcon({ html:`<div class="live-pin" style="background:${color};">${r.status==='Pending'?'⏳':r.status==='Accepted'?'🔧':'✅'}</div>`, iconSize:[26,26], iconAnchor:[13,13], className:'' });
+    if (mapMarkers[r.id]) {
+      mapMarkers[r.id].setLatLng([lat,lng]).setIcon(icon);
+    } else {
+      mapMarkers[r.id] = L.marker([lat,lng],{icon}).addTo(adminMap)
+        .bindPopup(`<strong>#${r.id}</strong> ${r.name}<br>${r.vehicle_type} · ${r.status}<br><strong>₹${r.price}</strong>`);
+    }
+  });
+}
+
+// Initial map markers from server data
+<% requests.forEach(r=>{ %>
+<% if(r.latitude && r.longitude){ %>
+(function(){
+  const color = '<%= r.status==='Pending'?'#f59e0b':r.status==='Accepted'?'#2563eb':'#22c55e' %>';
+  const icon  = L.divIcon({ html:`<div class="live-pin" style="background:${color};"><%= r.status==='Pending'?'⏳':r.status==='Accepted'?'🔧':'✅' %></div>`, iconSize:[26,26], iconAnchor:[13,13], className:'' });
+  mapMarkers[<%= r.id %>] = L.marker([<%= r.latitude %>, <%= r.longitude %>], {icon}).addTo(adminMap)
+    .bindPopup('<strong>#<%= r.id %></strong> <%= r.name %><br><%= r.vehicle_type %> · <%= r.status %><br><strong>₹<%= r.price %></strong>');
+})();
+<% } %>
+<% }) %>
+
+// ── MANUAL STATUS UPDATE ──────────────────────────────────
+async function upd(id, status, btn) {
+  if(btn){btn.disabled=true;btn.textContent='⏳';}
+  try {
+    const r = await fetch('/update-status', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})});
+    const d = await r.json();
+    if (!d.success) throw new Error(d.error);
+  } catch(e) {
+    if(btn){btn.disabled=false;btn.textContent=status==='Accepted'?'⚡ Accept':'✅ Done';}
+    showToast('❌ Error','Update failed','error');
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+function showToast(title, msg, type='info') {
+  const colors={success:'#22c55e',info:'#3b82f6',error:'#ef4444',warning:'#f59e0b'};
+  const t=document.createElement('div');
+  t.style.cssText=`pointer-events:all;background:var(--card);border:1px solid var(--border);border-left:4px solid ${colors[type]};border-radius:10px;padding:12px 16px;min-width:240px;max-width:300px;box-shadow:0 8px 32px rgba(0,0,0,0.3);animation:toastIn 0.3s ease;`;
+  t.innerHTML=`<div style="font-weight:700;font-size:0.82rem;color:white;margin-bottom:2px;">${title}</div><div style="font-size:0.72rem;color:var(--muted);">${msg}</div>`;
+  const wrap=document.getElementById('toastWrap');
+  wrap.style.pointerEvents='all';
+  wrap.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity 0.3s';setTimeout(()=>t.remove(),300);},3500);
+}
+function esc(t){const d=document.createElement('div');d.appendChild(document.createTextNode(t||''));return d.innerHTML;}
+
+// ── CHARTS ────────────────────────────────────────────────
+Chart.defaults.font={family:"'DM Sans',sans-serif",size:11};
+Chart.defaults.color='#64748b';
+
+new Chart(document.getElementById('trendChart'),{type:'line',data:{labels:<%- JSON.stringify(requestTrend.map(d=>d.day?d.day.substring(5):'')) %>,datasets:[{label:'Requests',data:<%- JSON.stringify(requestTrend.map(d=>d.count)) %>,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.08)',borderWidth:2,pointRadius:3,tension:0.4,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{maxTicksLimit:7}},y:{grid:{color:'rgba(255,255,255,0.04)'},beginAtZero:true}}}});
+
+const vd=<%- JSON.stringify(vehicleBreakdown) %>;
+new Chart(document.getElementById('vehicleChart'),{type:'doughnut',data:{labels:vd.map(d=>d.vehicle_type||'Other'),datasets:[{data:vd.map(d=>d.count),backgroundColor:['#3b82f6','#f59e0b','#22c55e','#a78bfa','#f472b6','#60a5fa'],borderWidth:0,hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:6,font:{size:9}}}},cutout:'65%'}});
+
+new Chart(document.getElementById('revenueChart'),{type:'bar',data:{labels:<%- JSON.stringify(revenueTrend.map(d=>d.day?d.day.substring(5):'')) %>,datasets:[{data:<%- JSON.stringify(revenueTrend.map(d=>d.revenue)) %>,backgroundColor:'rgba(167,139,250,0.6)',borderColor:'#a78bfa',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:7}},y:{grid:{color:'rgba(255,255,255,0.04)'},beginAtZero:true}}}});
+</script>
+<style>
+@keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.85)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+@keyframes toastIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+</style>
+</body>
+</html>

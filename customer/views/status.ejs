@@ -1,0 +1,585 @@
+<%- include('partials/header',{title:'Live Tracking #'+request.id}) %>
+<script src="/socket.io/socket.io.js"></script>
+
+<style>
+/* ── Progress bar ── */
+.track-progress-bar {
+  width: 100%; height: 6px;
+  background: #e7e5e4; border-radius: 99px; overflow: hidden;
+}
+.track-progress-fill {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+}
+/* Speed gauge */
+.speed-gauge {
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column;
+  width: 70px; height: 70px; border-radius: 50%;
+  border: 3px solid #bfdbfe;
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+}
+/* Mechanic card pulse */
+@keyframes mechPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(37,99,235,0.4); }
+  50%      { box-shadow: 0 0 0 12px rgba(37,99,235,0); }
+}
+/* Status pill pulse */
+@keyframes greenPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+  50%      { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
+}
+@keyframes ridePulse {
+  0%,100% { transform: scale(1) translateX(0); }
+  50%      { transform: scale(1.15) translateX(3px); }
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+@keyframes timelinePop { from{transform:scale(0.7);opacity:0} to{transform:scale(1);opacity:1} }
+.star-btn { transition: transform 0.1s, color 0.1s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<div style="max-width:1160px;margin:0 auto;padding:32px 24px 80px;">
+  <div style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <a href="/dashboard" style="color:#f97316;font-weight:600;text-decoration:none;font-size:0.88rem;">← My Repairs</a>
+    <div id="liveIndicator" style="display:flex;align-items:center;gap:7px;padding:5px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:99px;">
+      <span style="width:7px;height:7px;background:#22c55e;border-radius:50%;display:inline-block;animation:pulse 1.5s infinite;"></span>
+      <span style="font-size:0.72rem;font-weight:600;color:#166534;" id="liveLabel">Live tracking active</span>
+    </div>
+  </div>
+
+  <!-- ── TOP STATUS BANNER ── -->
+  <div class="card" style="padding:20px 24px;margin-bottom:18px;background:linear-gradient(135deg,<%= request.status==='Pending'?'#fef3c7,#fde68a':request.status==='Accepted'?'#dbeafe,#bfdbfe':'#dcfce7,#bbf7d0' %>);border-color:<%= request.status==='Pending'?'#fde68a':request.status==='Accepted'?'#93c5fd':'#86efac' %>;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="font-size:2.2rem;" id="statusIcon"><%= request.status==='Pending'?'⏳':request.status==='Accepted'?'🔧':'✅' %></div>
+        <div>
+          <div style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.09em;color:#78716c;margin-bottom:3px;">Request #<%= request.id %> · <%= request.vehicle_type %></div>
+          <div style="font-family:'Sora',sans-serif;font-size:1.4rem;font-weight:800;color:<%= request.status==='Pending'?'#92400e':request.status==='Accepted'?'#1e40af':'#166534' %>;" id="statusText"><%= request.status %></div>
+          <div style="font-size:0.82rem;color:#78716c;margin-top:2px;" id="statusSub"><% if(request.status==='Pending'){%>Waiting for a mechanic to accept…<%}else if(request.status==='Accepted'){%>🏍️ Mechanic is on the way — watch the map!<%}else{%>🎉 Repair completed — please pay!<%}%></div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.68rem;color:#78716c;margin-bottom:2px;">Estimated Cost</div>
+        <div style="font-family:'Sora',sans-serif;font-size:1.8rem;font-weight:800;color:#1c1917;">₹<%= request.price %></div>
+        <% if(request.estimated_time){ %><div style="font-size:0.75rem;color:#2563eb;font-weight:600;">⏱️ Repair: ~<%= request.estimated_time %> min</div><% } %>
+        <span class="badge <%= request.payment_status==='paid'?'badge-paid':'badge-unpaid' %>" style="margin-top:4px;display:inline-flex;"><%= request.payment_status==='paid'?'✅ Paid':'💳 Unpaid' %></span>
+      </div>
+    </div>
+
+    <!-- Progress bar (only when Accepted) -->
+    <% if(request.status==='Accepted'){ %>
+    <div style="margin-top:16px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:#3b82f6;font-weight:600;margin-bottom:5px;">
+        <span>🏁 Mechanic Departed</span>
+        <span id="progressLabel">En route…</span>
+        <span>📍 Your Location</span>
+      </div>
+      <div class="track-progress-bar">
+        <div class="track-progress-fill" id="progressFill" style="width:0%;"></div>
+      </div>
+    </div>
+    <% } %>
+  </div>
+
+  <!-- ── MECHANIC PROFILE CARD (shown when Accepted) ── -->
+  <% if(request.status==='Accepted'){ %>
+  <div class="card" style="padding:16px 20px;margin-bottom:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;" id="mechCard">
+    <div style="position:relative;flex-shrink:0;">
+      <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#1e40af,#3b82f6);display:flex;align-items:center;justify-content:center;font-size:1.5rem;animation:mechPulse 2s ease-in-out infinite;border:3px solid white;box-shadow:0 4px 14px rgba(37,99,235,0.3);">🧑‍🔧</div>
+      <div style="position:absolute;bottom:2px;right:2px;width:14px;height:14px;background:#22c55e;border-radius:50%;border:2px solid white;"></div>
+    </div>
+    <div style="flex:1;min-width:160px;">
+      <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;">Rajesh Kumar</div>
+      <div style="font-size:0.78rem;color:#78716c;margin-top:2px;">⭐ 4.8 · 230 repairs · Honda Activa 🏍️</div>
+      <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">
+        <span style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;border-radius:6px;padding:2px 7px;font-size:0.68rem;font-weight:700;">Verified ✓</span>
+        <span style="background:#f0fdf4;color:#166534;border:1px solid #86efac;border-radius:6px;padding:2px 7px;font-size:0.68rem;font-weight:700;">Background Checked</span>
+        <span style="background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:6px;padding:2px 7px;font-size:0.68rem;font-weight:700;"><%= request.urgency==='urgent'?'🔴 Urgent Priority':'🟢 On Duty' %></span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+      <!-- Speed gauge -->
+      <div class="speed-gauge" id="speedGauge">
+        <div style="font-family:'Sora',sans-serif;font-size:1.1rem;font-weight:800;color:#1e40af;line-height:1;" id="speedVal">—</div>
+        <div style="font-size:0.55rem;color:#64748b;font-weight:600;letter-spacing:0.05em;">km/h</div>
+      </div>
+      <div style="font-size:0.68rem;color:#a8a29e;">Live Speed</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:140px;">
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 12px;text-align:center;">
+        <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:1.1rem;color:#166534;" id="etaDisplay">…</div>
+        <div style="font-size:0.65rem;color:#16a34a;font-weight:600;">Distance · ETA</div>
+      </div>
+      <a href="tel:+919876543210" style="display:flex;align-items:center;justify-content:center;gap:5px;background:#2563eb;color:white;border-radius:10px;padding:7px 12px;text-decoration:none;font-size:0.78rem;font-weight:700;">
+        📞 Call Mechanic
+      </a>
+    </div>
+  </div>
+  <% } %>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- ── LEFT COLUMN ── -->
+    <div style="display:flex;flex-direction:column;gap:18px;">
+
+      <!-- Request Details -->
+      <div class="card" style="padding:22px;">
+        <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;margin-bottom:16px;">📋 Request Details</h2>
+        <div style="display:flex;flex-direction:column;gap:11px;">
+          <% [['👤','Customer',request.name],['🚗','Vehicle',request.vehicle_type],['🔩','Problem',request.problem],['📍','Location',request.location_text],['🕐','Submitted',new Date(request.created_at).toLocaleString('en-IN')]].forEach(([i,l,v])=>{ %>
+          <div style="display:flex;gap:10px;align-items:flex-start;padding-bottom:10px;border-bottom:1px solid #f5f5f4;">
+            <div style="width:28px;height:28px;background:#fff7ed;border:1px solid #fed7aa;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:0.82rem;"><%= i %></div>
+            <div><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#a8a29e;margin-bottom:2px;"><%= l %></div><div style="font-size:0.86rem;color:#1c1917;font-weight:500;"><%= v %></div></div>
+          </div>
+          <% }) %>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <div style="width:28px;height:28px;background:#fff7ed;border:1px solid #fed7aa;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:0.82rem;">🚨</div>
+            <div><div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#a8a29e;margin-bottom:3px;">Urgency</div><span class="badge <%= request.urgency==='urgent'?'badge-urgent':'badge-normal' %>"><%= request.urgency==='urgent'?'🔴 Urgent':'🟢 Normal' %></span></div>
+          </div>
+        </div>
+
+        <% if(request.image_path){ %>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f5f5f4;">
+          <div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#a8a29e;margin-bottom:7px;">📸 Vehicle Photo</div>
+          <img src="<%= request.image_path %>" alt="Vehicle issue" style="width:100%;max-height:160px;object-fit:cover;border-radius:9px;border:1px solid #f5f5f4;">
+        </div>
+        <% } %>
+
+        <!-- Progress Timeline -->
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f5f5f4;">
+          <div style="font-size:0.62rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#a8a29e;margin-bottom:12px;">Journey</div>
+          <% const steps=[{l:'Submitted',done:true},{l:'Accepted',done:request.status==='Accepted'||request.status==='Completed'},{l:'Repair Done',done:request.status==='Completed'},{l:'Paid',done:request.payment_status==='paid'}]; %>
+          <% steps.forEach((s,i)=>{ %>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;" id="step_<%= i %>">
+            <div style="width:24px;height:24px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;animation:timelinePop 0.4s ease <%= i*0.1 %>s both;<%= s.done?'background:#f97316;color:white;':'background:#e7e5e4;color:#a8a29e;' %>"><%= s.done?'✓':(i+1) %></div>
+            <% if(i<steps.length-1){ %><div style="position:absolute;width:2px;height:10px;background:<%= s.done?'#f97316':'#e7e5e4' %>;margin-left:11px;margin-top:28px;border-radius:1px;"></div><% } %>
+            <span style="font-size:0.84rem;<%= s.done?'color:#1c1917;font-weight:600;':'color:#a8a29e;' %>"><%= s.l %></span>
+            <% if(s.done){ %><span style="margin-left:auto;font-size:0.68rem;color:#22c55e;font-weight:700;">✓</span><% } %>
+          </div>
+          <% }) %>
+        </div>
+
+        <!-- Payment CTA -->
+        <% if(request.status==='Completed'&&request.payment_status==='unpaid'){ %>
+        <div style="margin-top:14px;"><a href="/pay/<%= request.id %>" class="btn btn-primary" style="width:100%;justify-content:center;font-size:0.92rem;padding:13px;">💳 Pay ₹<%= request.price %> Now</a></div>
+        <% } else if(payment){ %>
+        <div style="margin-top:14px;background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:11px 14px;">
+          <div style="color:#166534;font-weight:700;font-size:0.85rem;margin-bottom:3px;">✅ Payment Confirmed</div>
+          <div style="font-size:0.75rem;color:#16a34a;">Txn: <%= payment.transaction_id %> · <%= payment.method.toUpperCase() %></div>
+        </div>
+        <% } %>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <a href="/dashboard" class="btn btn-ghost btn-sm">← Dashboard</a>
+          <a href="/request" class="btn btn-ghost btn-sm">+ New Request</a>
+        </div>
+      </div>
+
+      <!-- Star Rating -->
+      <% if(request.status==='Completed'){ %>
+      <div class="card" style="padding:22px;">
+        <% if(rating){ %>
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;margin-bottom:10px;">⭐ Your Rating</h2>
+          <div style="font-size:2rem;margin-bottom:5px;"><% for(let i=1;i<=5;i++){ %><span style="color:<%= i<=rating.stars?'#f59e0b':'#e7e5e4' %>;">★</span><% } %></div>
+          <% if(rating.comment){ %><div style="font-size:0.85rem;color:#78716c;font-style:italic;">"<%= rating.comment %>"</div><% } %>
+          <div style="font-size:0.7rem;color:#a8a29e;margin-top:5px;"><%= new Date(rating.created_at).toLocaleDateString('en-IN') %></div>
+        <% } else { %>
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;margin-bottom:4px;">⭐ Rate Your Mechanic</h2>
+          <p style="font-size:0.82rem;color:#78716c;margin-bottom:12px;">How was Rajesh's service today?</p>
+          <div style="display:flex;gap:6px;margin-bottom:12px;" id="starRow">
+            <% for(let i=1;i<=5;i++){ %>
+            <button type="button" class="star-btn" data-val="<%= i %>" onclick="selectStar(<%= i %>)" style="font-size:2.2rem;background:none;border:none;cursor:pointer;color:#e7e5e4;line-height:1;">★</button>
+            <% } %>
+          </div>
+          <textarea id="ratingComment" class="input" rows="2" placeholder="Tell us about your experience (optional)…" style="margin-bottom:10px;resize:none;"></textarea>
+          <button onclick="submitRating()" id="rateBtn" class="btn btn-primary btn-sm" disabled>Submit Rating</button>
+          <div id="ratingMsg" style="display:none;margin-top:8px;font-size:0.82rem;color:#16a34a;font-weight:600;"></div>
+        <% } %>
+      </div>
+      <% } %>
+    </div>
+
+    <!-- ── RIGHT COLUMN: MAP ── -->
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+        <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;">📍 Live Map</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <% if(request.status==='Accepted'){ %>
+          <span id="routeModeBadge" style="font-size:0.7rem;font-weight:700;color:#2563eb;background:#eff6ff;border:1px solid #bfdbfe;border-radius:99px;padding:3px 9px;">🛣️ Road Route</span>
+          <% } %>
+          <button onclick="centerMap()" style="background:#f5f5f4;border:1px solid #e7e5e4;border-radius:7px;padding:4px 10px;font-size:0.72rem;font-weight:600;color:#78716c;cursor:pointer;">Re-center</button>
+        </div>
+      </div>
+
+      <!-- ETA strip -->
+      <% if(request.status==='Accepted'){ %>
+      <div id="etaStrip" style="background:linear-gradient(90deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:10px;padding:9px 13px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <div style="display:flex;align-items:center;gap:9px;">
+          <div style="font-size:1.3rem;animation:ridePulse 1s ease-in-out infinite;">🏍️</div>
+          <div>
+            <div style="font-size:0.8rem;font-weight:700;color:#1e40af;" id="etaMain">Calculating road route…</div>
+            <div style="font-size:0.7rem;color:#3b82f6;" id="etaSub">Via shortest road path</div>
+          </div>
+        </div>
+        <a href="tel:+919876543210" style="display:flex;align-items:center;gap:5px;background:#2563eb;color:white;border-radius:8px;padding:6px 12px;text-decoration:none;font-size:0.76rem;font-weight:700;">📞 Call</a>
+      </div>
+      <% } %>
+
+
+      <!-- Repair countdown (shown when mechanic is repairing) -->
+      <div id="repairCountdown" style="display:none;background:linear-gradient(90deg,#fff7ed,#fef3c7);border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <div style="font-size:1.3rem;animation:spin 2s linear infinite;">🔧</div>
+            <div>
+              <div style="font-size:0.82rem;font-weight:700;color:#9a3412;" id="repairLabel">Repairing your vehicle…</div>
+              <div style="font-size:0.7rem;color:#c2410c;" id="repairSub">Rajesh Kumar is working on it</div>
+            </div>
+          </div>
+          <div style="font-family:'Sora',sans-serif;font-size:1.4rem;font-weight:800;color:#f97316;" id="repairCounterDisplay">--</div>
+        </div>
+        <div style="background:#fed7aa;border-radius:99px;height:7px;overflow:hidden;">
+          <div id="repairBarFill" style="height:100%;border-radius:99px;background:linear-gradient(90deg,#f97316,#fbbf24);width:0%;transition:width 0.8s ease;"></div>
+        </div>
+      </div>
+      <div id="map" style="flex:1;min-height:400px;border-radius:10px;overflow:hidden;"></div>
+
+      <div style="display:flex;align-items:center;gap:12px;margin-top:9px;font-size:0.7rem;color:#a8a29e;flex-wrap:wrap;">
+        <span>🟠 <strong style="color:#f97316;">You</strong></span>
+        <% if(request.status==='Accepted'){ %><span>🔵 <strong style="color:#2563eb;">Mechanic</strong></span><span style="color:#2563eb;">— Road trail active</span><% } %>
+        <span style="margin-left:auto;font-weight:700;color:#1c1917;" id="distanceText"></span>
+      </div>
+
+      <!-- Share / Support buttons -->
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid #f5f5f4;display:flex;gap:7px;flex-wrap:wrap;">
+        <a href="tel:+919876543210" style="display:flex;align-items:center;gap:4px;background:#f0fdf4;border:1px solid #86efac;border-radius:7px;padding:6px 11px;text-decoration:none;font-size:0.74rem;font-weight:600;color:#166534;">📞 Support</a>
+        <a href="mailto:support@quickmechanic.in" style="display:flex;align-items:center;gap:4px;background:#fff7ed;border:1px solid #fed7aa;border-radius:7px;padding:6px 11px;text-decoration:none;font-size:0.74rem;font-weight:600;color:#9a3412;">✉️ Email</a>
+        <button onclick="shareLocation()" style="display:flex;align-items:center;gap:4px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:7px;padding:6px 11px;font-size:0.74rem;font-weight:600;color:#1e40af;cursor:pointer;">📤 Share Location</button>
+        <button onclick="openInMaps()" style="display:flex;align-items:center;gap:4px;background:#f5f5f4;border:1px solid #e7e5e4;border-radius:7px;padding:6px 11px;font-size:0.74rem;font-weight:600;color:#78716c;cursor:pointer;">🗺️ Google Maps</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Audio context for notification chime -->
+<audio id="chimeSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAA..." type="audio/wav">
+</audio>
+
+<script>
+const custLat   = <%= request.latitude %>;
+const custLng   = <%= request.longitude %>;
+const mechLat0  = <%= request.mechanic_lat || (request.latitude + 0.04) %>;
+const mechLng0  = <%= request.mechanic_lng || (request.longitude + 0.04) %>;
+const reqStatus = '<%= request.status %>';
+const reqId     = <%= request.id %>;
+
+// ── MAP ──────────────────────────────────────────────────
+const map = L.map('map', { zoomControl: true }).setView([custLat, custLng], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap',
+  maxZoom: 19,
+}).addTo(map);
+
+// Customer marker
+const custIcon = L.divIcon({
+  html:`<div style="background:#f97316;color:white;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 4px 16px rgba(249,115,22,0.5);border:3px solid white;">📍</div>`,
+  iconSize:[40,40], iconAnchor:[20,20], className:''
+});
+L.marker([custLat,custLng],{icon:custIcon}).addTo(map)
+  .bindPopup(`<strong>📍 <%= request.name %></strong><br><em><%= request.problem.substring(0,40) %></em><br><strong style="color:#f97316;">₹<%= request.price %></strong>`).openPopup();
+L.circle([custLat,custLng],{color:'#f97316',fillColor:'#fed7aa',fillOpacity:0.1,radius:180,weight:2,dashArray:'5 5'}).addTo(map);
+
+// Mechanic marker
+const mkMechMarker = (lat,lng) => L.marker([lat,lng],{
+  icon: L.divIcon({
+    html:`<div style="background:#2563eb;color:white;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;box-shadow:0 4px 16px rgba(37,99,235,0.5);border:3px solid white;animation:mechPulse 2s ease-in-out infinite;">🏍️</div>`,
+    iconSize:[40,40], iconAnchor:[20,20], className:''
+  })
+}).addTo(map).bindPopup('<strong>🏍️ Rajesh Kumar</strong><br>⭐ 4.8 · En route to you!');
+
+let mechMarker = null;
+let routeLine  = null;
+let trailLine  = null;
+let trailPts   = [];
+
+<% if(request.status==='Accepted' && request.mechanic_lat){ %>
+mechMarker = mkMechMarker(mechLat0, mechLng0);
+trailPts = [[mechLat0, mechLng0]];
+map.fitBounds([[custLat,custLng],[mechLat0,mechLng0]],{padding:[55,55]});
+<% } %>
+
+function drawRoute(pts) {
+  if (!pts || pts.length < 2) return;
+  if (routeLine) map.removeLayer(routeLine);
+  routeLine = L.polyline(pts, {
+    color:'#2563eb', weight:5, opacity:0.72,
+    lineJoin:'round', lineCap:'round',
+  }).addTo(map);
+}
+
+function drawTrail(pts) {
+  if (pts.length < 2) return;
+  if (trailLine) map.removeLayer(trailLine);
+  trailLine = L.polyline(pts, {
+    color:'#93c5fd', weight:3, opacity:0.5, dashArray:'4 6'
+  }).addTo(map);
+}
+
+function centerMap() {
+  if (mechMarker) {
+    map.fitBounds([[custLat,custLng], mechMarker.getLatLng()], {padding:[55,55]});
+  } else {
+    map.setView([custLat,custLng], 15);
+  }
+}
+
+function openInMaps() {
+  window.open(`https://www.google.com/maps/dir/${mechLat0},${mechLng0}/${custLat},${custLng}`, '_blank');
+}
+
+function shareLocation() {
+  const text = `📍 My repair location (QuickMechanic #${reqId}):\nhttps://maps.google.com/?q=${custLat},${custLng}`;
+  if (navigator.share) navigator.share({title:'My Repair Location', text}).catch(()=>{});
+  else navigator.clipboard?.writeText(text).then(()=>showToast('📋 Copied!','Location link copied','info'));
+}
+
+// ── HAVERSINE DISTANCE ───────────────────────────────────
+function kmBetween(a,b,c,d){
+  const R=6371,dA=(c-a)*Math.PI/180,dB=(d-b)*Math.PI/180;
+  const x=Math.sin(dA/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dB/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+
+function updateETA(lat, lng, distKm, etaSec, progress, speedKmh) {
+  const km  = distKm  != null ? parseFloat(distKm)  : kmBetween(lat,lng,custLat,custLng);
+  const sec  = etaSec != null ? parseInt(etaSec)    : Math.round(km*60/0.4);
+
+  // Distance text
+  const distEl = document.getElementById('distanceText');
+  if (distEl) distEl.textContent = km < 0.08 ? '🎯 Arrived!' : `${km.toFixed(2)} km away`;
+
+  // ETA main strip
+  const etaMain = document.getElementById('etaMain');
+  const etaSub  = document.getElementById('etaSub');
+  if (etaMain) etaMain.textContent = km < 0.08 ? '🎯 Mechanic has arrived!' : `${km.toFixed(2)} km · ~${sec}s away`;
+  if (etaSub)  etaSub.textContent  = km < 0.08 ? 'Repair starting now!' : 'Following shortest road path live';
+
+  // Mechanic card ETA display
+  const etaDisplay = document.getElementById('etaDisplay');
+  if (etaDisplay) etaDisplay.textContent = km < 0.08 ? '🎯 Here!' : `${km.toFixed(2)} km · ~${sec}s`;
+
+  // Speed gauge
+  const speedVal = document.getElementById('speedVal');
+  if (speedVal && speedKmh) speedVal.textContent = speedKmh;
+
+  // Progress bar
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  if (fill && progress != null) {
+    fill.style.width = progress + '%';
+    if (label) label.textContent = progress < 10 ? 'Just departed…' : progress < 50 ? 'Halfway there…' : progress < 90 ? 'Almost there!' : '🎯 Arriving!';
+  }
+
+  // Dispatch to MechBot ETA bar in footer
+  document.dispatchEvent(new CustomEvent('mechanic_eta', {detail:{distKm:km.toFixed(2),etaMin:Math.ceil(sec/60)}}));
+}
+
+// ── AUDIO CHIME ──────────────────────────────────────────
+let audioCtx;
+function playChime(freq=880, dur=0.25) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+
+// ── SOCKET.IO ─────────────────────────────────────────────
+const socket = io();
+socket.emit('join_request', reqId);
+let arrivedShown = false; // prevent duplicate arrived toasts
+
+socket.on('connect', () => {
+  const el = document.getElementById('liveLabel');
+  if (el) { el.textContent = 'Live tracking active'; el.style.color = '#166534'; }
+});
+socket.on('disconnect', () => {
+  const el = document.getElementById('liveLabel');
+  if (el) { el.textContent = 'Reconnecting…'; el.style.color = '#d97706'; }
+});
+
+socket.on('mechanic_moved', (data) => {
+  if (data.requestId !== reqId) return;
+  const newLL = [data.lat, data.lng];
+
+  // Move or create mechanic marker
+  if (!mechMarker) {
+    mechMarker = mkMechMarker(data.lat, data.lng);
+    map.fitBounds([[custLat,custLng],newLL],{padding:[55,55]});
+  } else {
+    mechMarker.setLatLng(newLL);
+  }
+
+  // Trail (breadcrumb)
+  trailPts.push(newLL);
+  if (trailPts.length > 80) trailPts.shift(); // cap trail length
+  drawTrail(trailPts);
+
+  // Road route overlay
+  if (data.routeRemaining && data.routeRemaining.length > 1) drawRoute(data.routeRemaining);
+
+  updateETA(data.lat, data.lng, data.distKm, data.etaSec, data.progress, data.speedKmh);
+
+  if (data.arrived && !arrivedShown) {
+    arrivedShown = true; // fire once only
+    playChime(1046, 0.5);
+    setTimeout(() => playChime(1318, 0.5), 300);
+    showToast('🏍️ Mechanic Arrived!', 'Rajesh Kumar is at your location. Repair starting now!', 'success');
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    const badge = document.getElementById('routeModeBadge');
+    if (badge) { badge.textContent = '✅ Arrived'; badge.style.background='#dcfce7'; badge.style.color='#166534'; badge.style.borderColor='#86efac'; }
+    const speedGauge = document.getElementById('speedGauge');
+    if (speedGauge) speedGauge.style.borderColor = '#86efac';
+    const speedVal = document.getElementById('speedVal');
+    if (speedVal) { speedVal.textContent = '0'; speedVal.style.color = '#16a34a'; }
+  }
+});
+
+socket.on('status_changed', (data) => {
+  if (data.requestId !== reqId) return;
+  if (data.status === 'Accepted') {
+    document.getElementById('statusText').textContent = 'Accepted';
+    document.getElementById('statusIcon').textContent = '🔧';
+    document.getElementById('statusSub').textContent  = '🏍️ Mechanic is heading your way — watch the map!';
+    playChime(660, 0.3);
+    showToast('🔧 Mechanic On The Way!', 'Rajesh Kumar has accepted and is heading to you.', 'success');
+  } else if (data.status === 'Completed') {
+    document.getElementById('statusText').textContent = 'Completed';
+    document.getElementById('statusIcon').textContent = '✅';
+    document.getElementById('statusSub').textContent  = '🎉 Repair done! Please pay.';
+    playChime(784, 0.4);
+    showToast('✅ Repair Completed!', 'Your vehicle is fixed. Please proceed to payment.', 'success');
+    setTimeout(() => location.reload(), 2800);
+  }
+});
+
+
+// ── REPAIR COUNTDOWN ─────────────────────────────────────
+let repairCounterInterval = null;
+
+socket.on('repair_started', (data) => {
+  if (data.requestId !== reqId) return;
+  const total = data.repairTime || 20;
+  showRepairCountdown(total);
+  // Update status sub text
+  const sub = document.getElementById('statusSub');
+  if (sub) sub.textContent = '🔧 Mechanic is repairing your vehicle…';
+  showToast('🔧 Repair Started!', 'Rajesh Kumar has arrived and is fixing your ' + '<%= request.vehicle_type %>.' , 'info');
+  playChime(523, 0.25); setTimeout(()=>playChime(659,0.25),200);
+});
+
+socket.on('repair_progress', (data) => {
+  if (data.requestId !== reqId) return;
+  updateRepairBar(data.pct, data.elapsed, data.total);
+});
+
+function showRepairCountdown(totalSec) {
+  const box = document.getElementById('repairCountdown');
+  if (box) box.style.display = 'block';
+
+  // Hide mechanic ETA strip
+  const eta = document.getElementById('etaStrip');
+  if (eta) eta.style.display = 'none';
+
+  let remaining = totalSec;
+  if (repairCounterInterval) clearInterval(repairCounterInterval);
+
+  repairCounterInterval = setInterval(() => {
+    remaining = Math.max(0, remaining - 1);
+    const pct = Math.round(((totalSec - remaining) / totalSec) * 100);
+    updateRepairBar(pct, totalSec - remaining, totalSec);
+
+    const counter = document.getElementById('repairCounterDisplay');
+    const label   = document.getElementById('repairLabel');
+    const sub     = document.getElementById('repairSub');
+
+    if (counter) counter.textContent = remaining + 's';
+
+    if (pct < 30 && label)  label.textContent = 'Diagnosing the issue…';
+    else if (pct < 60 && label) label.textContent = 'Repair in progress…';
+    else if (pct < 90 && label) label.textContent = 'Almost done!';
+    else if (label) { label.textContent = '✅ Wrapping up!'; if(sub) sub.textContent = 'Final checks…'; }
+
+    if (remaining <= 0) {
+      clearInterval(repairCounterInterval);
+      if (counter) counter.textContent = '✅';
+      if (label) label.textContent = 'Repair Complete!';
+    }
+  }, 1000);
+}
+
+function updateRepairBar(pct, elapsed, total) {
+  const bar = document.getElementById('repairBarFill');
+  if (bar) bar.style.width = pct + '%';
+  const counter = document.getElementById('repairCounterDisplay');
+  const remaining = Math.max(0, total - elapsed);
+  if (counter && remaining > 0) counter.textContent = remaining + 's';
+}
+
+// Polling fallback every 15s
+<% if(request.status !== 'Completed' || request.payment_status !== 'paid'){ %>
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/status/<%= request.id %>');
+    const d = await r.json();
+    if (d.status !== reqStatus) location.reload();
+  } catch(e) {}
+}, 15000);
+<% } %>
+
+// ── STAR RATING ──────────────────────────────────────────
+let selectedStars = 0;
+function selectStar(n) {
+  selectedStars = n;
+  document.querySelectorAll('.star-btn').forEach((b,i)=>{
+    b.style.color = i<n ? '#f59e0b' : '#e7e5e4';
+    b.style.transform = i<n ? 'scale(1.15)' : 'scale(1)';
+  });
+  document.getElementById('rateBtn').disabled = false;
+}
+document.querySelectorAll('.star-btn').forEach((btn,idx)=>{
+  btn.addEventListener('mouseenter',()=>document.querySelectorAll('.star-btn').forEach((b,i)=>b.style.color=i<=idx?'#fbbf24':'#e7e5e4'));
+  btn.addEventListener('mouseleave',()=>document.querySelectorAll('.star-btn').forEach((b,i)=>b.style.color=i<selectedStars?'#f59e0b':'#e7e5e4'));
+});
+async function submitRating() {
+  if (!selectedStars) return;
+  const btn = document.getElementById('rateBtn');
+  btn.disabled = true; btn.textContent = 'Submitting…';
+  try {
+    const r = await fetch('/rate/<%= request.id %>', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({stars:selectedStars, comment:document.getElementById('ratingComment').value}),
+    });
+    const d = await r.json();
+    if (d.success) {
+      document.getElementById('ratingMsg').style.display = 'block';
+      document.getElementById('ratingMsg').textContent = '✅ Thank you for rating Rajesh!';
+      playChime(523, 0.3); setTimeout(()=>playChime(659,0.3),200); setTimeout(()=>playChime(784,0.3),400);
+      showToast('⭐ Rating Submitted!', 'Thank you for your feedback!', 'success');
+      setTimeout(() => location.reload(), 1500);
+    }
+  } catch(e) { btn.disabled=false; btn.textContent='Submit Rating'; }
+}
+</script>
+
+<%- include('partials/footer') %>

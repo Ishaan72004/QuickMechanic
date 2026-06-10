@@ -1,0 +1,191 @@
+<%- include('partials/header',{title:'Payment Successful!'}) %>
+
+<style>
+@keyframes checkPop { 0%{transform:scale(0) rotate(-180deg);opacity:0} 60%{transform:scale(1.2) rotate(10deg)} 100%{transform:scale(1) rotate(0);opacity:1} }
+@keyframes confettiFall { to { transform: translateY(110vh) rotate(720deg); opacity:0; } }
+@keyframes receiptSlide { from{transform:translateY(40px);opacity:0} to{transform:translateY(0);opacity:1} }
+@keyframes stampIn { 0%{transform:scale(3) rotate(-20deg);opacity:0} 70%{transform:scale(0.95) rotate(3deg)} 100%{transform:scale(1) rotate(-5deg);opacity:1} }
+@keyframes countUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.confetti-piece {
+  position:fixed; width:10px; height:10px; top:-10px;
+  animation: confettiFall linear forwards;
+  z-index:9999; pointer-events:none; border-radius:2px;
+}
+</style>
+
+<!-- Confetti canvas -->
+<div id="confettiWrap"></div>
+
+<div style="max-width:580px;margin:0 auto;padding:48px 24px 80px;text-align:center;">
+
+  <!-- Animated check -->
+  <div style="position:relative;display:inline-block;margin-bottom:24px;">
+    <div style="width:90px;height:90px;background:linear-gradient(135deg,#22c55e,#16a34a);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto;box-shadow:0 16px 40px rgba(34,197,94,0.4);animation:checkPop 0.7s cubic-bezier(0.34,1.56,0.64,1) both;">
+      <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+        <path d="M8 22L17 31L34 11" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="60" stroke-dashoffset="60" id="checkPath"/>
+      </svg>
+    </div>
+    <!-- Ring -->
+    <div style="position:absolute;inset:-8px;border-radius:50%;border:3px solid rgba(34,197,94,0.2);animation:checkPop 0.7s 0.1s cubic-bezier(0.34,1.56,0.64,1) both;"></div>
+  </div>
+
+  <h1 style="font-family:'Sora',sans-serif;font-size:2.2rem;font-weight:800;color:#1c1917;margin-bottom:8px;animation:countUp 0.5s 0.4s both;">
+    Payment Successful! 🎉
+  </h1>
+  <p style="color:#78716c;margin-bottom:6px;animation:countUp 0.5s 0.5s both;">Your repair has been fully paid.</p>
+  <div style="font-family:'Sora',sans-serif;font-size:2.8rem;font-weight:800;color:#16a34a;margin-bottom:28px;animation:countUp 0.5s 0.6s both;" id="amountDisplay">₹0</div>
+
+  <!-- Receipt card -->
+  <div style="animation:receiptSlide 0.5s 0.3s cubic-bezier(0.34,1.56,0.64,1) both;">
+    <div class="card" style="padding:0;overflow:hidden;text-align:left;position:relative;">
+
+      <!-- Receipt header -->
+      <div style="background:linear-gradient(135deg,#1c1917,#292524);padding:20px 24px;display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <div style="width:28px;height:28px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.85rem;">🔧</div>
+            <span style="font-family:'Sora',sans-serif;font-weight:800;color:white;font-size:0.95rem;">QuickMechanic</span>
+          </div>
+          <div style="font-size:0.68rem;color:#a8a29e;">Official Payment Receipt</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.65rem;color:#a8a29e;margin-bottom:2px;">Transaction ID</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#f97316;font-weight:600;"><%= payment.transaction_id %></div>
+        </div>
+      </div>
+
+      <!-- Dashed separator -->
+      <div style="position:relative;height:1px;margin:0 24px;">
+        <div style="border-top:2px dashed #e7e5e4;"></div>
+        <div style="position:absolute;left:-24px;top:-12px;width:24px;height:24px;background:#fafaf9;border-radius:0 50% 50% 0;border:1px solid #e7e5e4;border-left:none;"></div>
+        <div style="position:absolute;right:-24px;top:-12px;width:24px;height:24px;background:#fafaf9;border-radius:50% 0 0 50%;border:1px solid #e7e5e4;border-right:none;"></div>
+      </div>
+
+      <!-- Receipt body -->
+      <div style="padding:20px 24px;">
+        <!-- PAID stamp -->
+        <div style="position:absolute;top:90px;right:20px;z-index:10;animation:stampIn 0.5s 1s cubic-bezier(0.34,1.56,0.64,1) both;opacity:0;transform-origin:center;">
+          <div style="border:3px solid #16a34a;border-radius:8px;padding:4px 12px;transform:rotate(-12deg);">
+            <div style="font-family:'Sora',sans-serif;font-weight:900;font-size:1.4rem;color:#16a34a;letter-spacing:0.1em;line-height:1;">PAID</div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0;">
+          <% [
+            ['Request',      '#'+request.id],
+            ['Customer',     request.name],
+            ['Vehicle',      request.vehicle_type],
+            ['Problem',      request.problem.substring(0,50)+(request.problem.length>50?'…':'')],
+            ['Location',     request.location_text.substring(0,40)],
+            ['Mechanic',     'Rajesh Kumar · ⭐ 4.8'],
+            ['Method',       payment.method==='upi'?'📱 UPI'+(payment.upi_id?' ('+payment.upi_id+')':''):payment.method==='card'?'💳 Card'+(payment.card_last4?' ···'+payment.card_last4:''):'💵 Cash'],
+            ['Date & Time',  new Date(payment.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})],
+          ].forEach(([k,v])=>{ %>
+          <div style="display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid #f5f5f4;">
+            <span style="font-size:0.78rem;color:#a8a29e;font-weight:600;flex-shrink:0;"><%= k %></span>
+            <span style="font-size:0.82rem;font-weight:500;color:#1c1917;text-align:right;"><%= v %></span>
+          </div>
+          <% }) %>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;">
+            <span style="font-family:'Sora',sans-serif;font-weight:800;font-size:1rem;color:#1c1917;">Total Paid</span>
+            <span style="font-family:'Sora',sans-serif;font-size:2rem;font-weight:800;color:#16a34a;">₹<%= payment.amount %></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer strip -->
+      <div style="background:#f0fdf4;border-top:1px solid #86efac;padding:12px 24px;display:flex;align-items:center;justify-content:center;gap:8px;">
+        <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;"></span>
+        <span style="color:#166534;font-weight:700;font-size:0.82rem;">Payment Verified & Confirmed</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rate prompt if not rated -->
+  <% if(!rating){ %>
+  <div class="card" style="padding:20px;margin-top:16px;background:linear-gradient(135deg,#fff7ed,#fef3c7);border-color:#fed7aa;animation:receiptSlide 0.5s 0.6s both;opacity:0;">
+    <div style="font-family:'Sora',sans-serif;font-weight:700;color:#9a3412;margin-bottom:8px;">⭐ Rate Rajesh Kumar's Service</div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;" id="rateStars">
+      <% for(let i=1;i<=5;i++){ %>
+      <button onclick="quickRate(<%= i %>)" style="font-size:2.2rem;background:none;border:none;cursor:pointer;color:#e7e5e4;transition:all 0.15s;" onmouseover="hoverStar(<%= i %>)" onmouseout="unhoverStar()">★</button>
+      <% } %>
+    </div>
+    <div id="rateMsg" style="font-size:0.82rem;color:#a8a29e;">Tap a star to rate</div>
+  </div>
+  <% } %>
+
+  <!-- Action buttons -->
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px;animation:receiptSlide 0.5s 0.7s both;opacity:0;">
+    <a href="/dashboard" class="btn btn-primary">📋 My Repairs</a>
+    <button onclick="printReceipt()" class="btn btn-ghost">🖨️ Print Receipt</button>
+    <a href="/request" class="btn btn-ghost">🔧 New Repair</a>
+  </div>
+</div>
+
+<script>
+// Animate amount counter
+const target = <%= payment.amount %>;
+const el = document.getElementById('amountDisplay');
+let current = 0;
+const step = Math.ceil(target / 40);
+const timer = setInterval(() => {
+  current = Math.min(current + step, target);
+  el.textContent = '₹' + current;
+  if (current >= target) clearInterval(timer);
+}, 30);
+
+// Draw SVG checkmark
+setTimeout(() => {
+  const path = document.getElementById('checkPath');
+  if (path) { path.style.transition = 'stroke-dashoffset 0.5s ease'; path.style.strokeDashoffset = '0'; }
+}, 200);
+
+// Confetti
+function launchConfetti() {
+  const colors = ['#f97316','#22c55e','#3b82f6','#a78bfa','#f59e0b','#ec4899','#14b8a6'];
+  const wrap = document.getElementById('confettiWrap');
+  for (let i = 0; i < 80; i++) {
+    const div = document.createElement('div');
+    div.className = 'confetti-piece';
+    div.style.cssText = `
+      left:${Math.random()*100}vw;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+      animation-duration:${2+Math.random()*2}s;
+      animation-delay:${Math.random()*1.5}s;
+    `;
+    wrap.appendChild(div);
+  }
+  setTimeout(() => wrap.innerHTML = '', 5000);
+}
+launchConfetti();
+
+// Star rating
+let selectedStar = 0;
+function hoverStar(n) {
+  document.querySelectorAll('#rateStars button').forEach((b,i) => b.style.color = i<n?'#fbbf24':'#e7e5e4');
+}
+function unhoverStar() {
+  document.querySelectorAll('#rateStars button').forEach((b,i) => b.style.color = i<selectedStar?'#f59e0b':'#e7e5e4');
+}
+async function quickRate(n) {
+  selectedStar = n;
+  unhoverStar();
+  document.getElementById('rateMsg').textContent = '⏳ Submitting…';
+  try {
+    const r = await fetch('/rate/<%= request.id %>', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ stars: n, comment: '' }),
+    });
+    const d = await r.json();
+    if (d.success) document.getElementById('rateMsg').textContent = '✅ Thanks for rating! You\'re awesome.';
+  } catch(e) { document.getElementById('rateMsg').textContent = '❌ Error submitting'; }
+}
+
+function printReceipt() {
+  window.print();
+}
+</script>
+
+<%- include('partials/footer') %>

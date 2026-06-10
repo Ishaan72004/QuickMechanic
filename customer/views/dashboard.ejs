@@ -1,0 +1,152 @@
+<%- include('partials/header',{title:'My Dashboard'}) %>
+
+<div style="max-width:1100px;margin:0 auto;padding:40px 24px 80px;">
+
+  <!-- Header -->
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:32px;">
+    <div>
+      <h1 style="font-family:'Sora',sans-serif;font-size:1.8rem;font-weight:800;color:#1c1917;">My Repairs</h1>
+      <p style="color:#78716c;margin-top:4px;">Welcome back, <strong style="color:#f97316;"><%= user.name %></strong> 👋</p>
+    </div>
+    <a href="/request" class="btn btn-primary">🔧 New Repair Request</a>
+  </div>
+
+  <% const total=requests.length,pending=requests.filter(r=>r.status==='Pending').length,active=requests.filter(r=>r.status==='Accepted').length,done=requests.filter(r=>r.status==='Completed').length,unpaidDone=requests.filter(r=>r.status==='Completed'&&r.payment_status==='unpaid').length; %>
+
+  <!-- Stat Cards -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px;">
+    <% [{i:'📋',v:total,l:'Total Requests',c:'#f97316',bg:'#fff7ed'},{i:'⏳',v:pending,l:'Pending',c:'#d97706',bg:'#fef3c7'},{i:'🔧',v:active,l:'In Progress',c:'#2563eb',bg:'#eff6ff'},{i:'✅',v:done,l:'Completed',c:'#16a34a',bg:'#f0fdf4'}].forEach(s=>{ %>
+    <div class="card" style="padding:20px;text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:6px;"><%= s.i %></div>
+      <div style="font-family:'Sora',sans-serif;font-size:2rem;font-weight:800;color:<%= s.c %>;"><%= s.v %></div>
+      <div style="font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#78716c;margin-top:2px;"><%= s.l %></div>
+    </div>
+    <% }) %>
+  </div>
+
+  <!-- Active request live card -->
+  <% const activeReq = requests.find(r=>r.status==='Accepted'); %>
+  <% if(activeReq){ %>
+  <div style="background:linear-gradient(135deg,#1e3a5f,#1e40af);border-radius:16px;padding:20px 24px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div style="font-size:2rem;animation:pulse2 1.5s infinite;">🏍️</div>
+      <div>
+        <div style="color:#93c5fd;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:3px;">MECHANIC EN ROUTE</div>
+        <div style="color:white;font-family:'Sora',sans-serif;font-weight:700;font-size:1.05rem;">Request #<%= activeReq.id %> – <%= activeReq.vehicle_type %></div>
+        <div style="color:#93c5fd;font-size:0.82rem;margin-top:2px;"><%= activeReq.problem %></div>
+      </div>
+    </div>
+    <a href="/status/<%= activeReq.id %>" style="background:white;color:#1e40af;font-weight:700;font-size:0.85rem;padding:10px 20px;border-radius:10px;text-decoration:none;display:flex;align-items:center;gap:6px;white-space:nowrap;">📍 Track Live →</a>
+  </div>
+  <% } %>
+
+  <!-- Payment reminder -->
+  <% if(unpaidDone>0){ %>
+  <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:14px;padding:14px 18px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div style="display:flex;align-items:center;gap:10px;"><span>💳</span><span style="color:#92400e;font-weight:600;font-size:0.9rem;"><%= unpaidDone %> completed repair(s) waiting for payment</span></div>
+    <a href="#requests" class="btn btn-sm" style="background:#f59e0b;color:white;">Pay Now ↓</a>
+  </div>
+  <% } %>
+
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;">
+
+    <!-- Requests Table -->
+    <div>
+      <% if(!requests.length){ %>
+      <div class="card" style="padding:60px 24px;text-align:center;">
+        <div style="font-size:4rem;margin-bottom:16px;">🔧</div>
+        <h3 style="font-family:'Sora',sans-serif;font-size:1.3rem;font-weight:700;color:#1c1917;margin-bottom:8px;">No repairs yet</h3>
+        <p style="color:#78716c;margin-bottom:24px;">Submit your first repair request and a mechanic will reach you.</p>
+        <a href="/request" class="btn btn-primary btn-lg">🔧 Request Repair Now</a>
+      </div>
+      <% } else { %>
+      <div class="card" style="overflow:hidden;" id="requests">
+        <div style="padding:16px 20px;border-bottom:1px solid #f5f5f4;display:flex;align-items:center;justify-content:space-between;">
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;">Your Repair History</h2>
+          <span style="font-size:0.78rem;color:#a8a29e;"><%= requests.length %> requests</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Vehicle</th><th>Problem</th><th>Status</th><th>Payment</th><th>Price</th><th>Actions</th></tr></thead>
+            <tbody>
+              <% requests.forEach(r=>{ %>
+              <tr>
+                <td><a href="/status/<%= r.id %>" style="color:#f97316;font-weight:700;">#<%= r.id %></a></td>
+                <td style="font-weight:600;white-space:nowrap;"><%= r.vehicle_type %></td>
+                <td style="color:#78716c;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<%= r.problem %>"><%= r.problem %></td>
+                <td>
+                  <span class="badge badge-<%= r.status.toLowerCase() %>">
+                    <%= r.status==='Pending'?'⏳':r.status==='Accepted'?'🔧':'✅' %> <%= r.status %>
+                  </span>
+                </td>
+                <td>
+                  <span class="badge <%= r.payment_status==='paid'?'badge-paid':'badge-unpaid' %>">
+                    <%= r.payment_status==='paid'?'✅ Paid':'💳 Unpaid' %>
+                  </span>
+                </td>
+                <td style="font-weight:800;color:#f97316;white-space:nowrap;">₹<%= r.price %></td>
+                <td>
+                  <div style="display:flex;gap:6px;">
+                    <a href="/status/<%= r.id %>" class="btn btn-ghost btn-sm">
+                      <%= r.status==='Accepted'?'📍 Track':'View' %>
+                    </a>
+                    <% if(r.status==='Completed'&&r.payment_status==='unpaid'){ %>
+                    <a href="/pay/<%= r.id %>" class="btn btn-sm" style="background:#f97316;color:white;">Pay</a>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <% } %>
+    </div>
+
+    <!-- Notification Panel -->
+    <div>
+      <div class="card" style="overflow:hidden;">
+        <div style="padding:16px 20px;border-bottom:1px solid #f5f5f4;display:flex;align-items:center;justify-content:space-between;">
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;">🔔 Notifications</h2>
+          <% if(unread>0){ %><span style="background:#ef4444;color:white;font-size:0.65rem;font-weight:800;padding:2px 7px;border-radius:99px;"><%= unread %> new</span><% } %>
+        </div>
+        <div style="max-height:400px;overflow-y:auto;">
+          <% if(!notifications.length){ %>
+          <div style="padding:32px 16px;text-align:center;color:#a8a29e;font-size:0.85rem;">No notifications yet</div>
+          <% } else { %>
+          <% notifications.forEach(n=>{ %>
+          <div style="padding:12px 16px;border-bottom:1px solid #f5f5f4;background:<%= n.read?'white':'#fff7ed' %>;cursor:pointer;" onclick="<%= n.request_id?`window.location='/status/${n.request_id}'`:'' %>">
+            <div style="font-weight:600;font-size:0.85rem;color:#1c1917;margin-bottom:2px;"><%= n.title %></div>
+            <div style="font-size:0.78rem;color:#78716c;"><%= n.message %></div>
+            <div style="font-size:0.68rem;color:#a8a29e;margin-top:4px;"><%= new Date(n.created_at).toLocaleString('en-IN') %></div>
+          </div>
+          <% }) %>
+          <% } %>
+        </div>
+        <% if(unread>0){ %>
+        <div style="padding:10px 16px;border-top:1px solid #f5f5f4;text-align:center;">
+          <button onclick="markAllRead()" style="background:none;border:none;color:#f97316;font-size:0.8rem;font-weight:600;cursor:pointer;">✓ Mark all as read</button>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+async function markAllRead() {
+  await fetch('/notifications/read', { method: 'POST' });
+  location.reload();
+}
+</script>
+
+<style>
+@keyframes pulse2 {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.15) translateX(4px); }
+}
+</style>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,321 @@
+<footer style="background:#1c1917;color:#a8a29e;margin-top:80px;">
+  <div style="max-width:1200px;margin:0 auto;padding:48px 24px 32px;">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:48px;margin-bottom:40px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div style="width:36px;height:36px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:1rem;">🔧</div>
+          <div style="font-family:'Sora',sans-serif;font-weight:800;color:white;font-size:1rem;">QuickMechanic</div>
+        </div>
+        <p style="font-size:0.85rem;line-height:1.7;max-width:280px;color:#78716c;">On-demand vehicle repair at your doorstep. Transparent pricing, fast mechanics, easy payments.</p>
+        <div style="margin-top:16px;display:inline-flex;align-items:center;gap:6px;background:rgba(249,115,22,0.1);border:1px solid rgba(249,115,22,0.2);border-radius:8px;padding:5px 12px;">
+          <span style="width:6px;height:6px;background:#f97316;border-radius:50%;display:inline-block;"></span>
+          <span style="color:#f97316;font-size:0.72rem;font-weight:600;">Customer Portal · Port 3000</span>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#57534e;margin-bottom:14px;">Pages</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <% [['/', 'Home'], ['/request','Request Repair'], ['/dashboard','My Repairs'], ['/about','About']].forEach(([h,l])=>{ %>
+          <a href="<%= h %>" style="color:#78716c;text-decoration:none;font-size:0.85rem;transition:color 0.15s;" onmouseover="this.style.color='#f97316'" onmouseout="this.style.color='#78716c'"><%= l %></a>
+          <% }) %>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#57534e;margin-bottom:14px;">Contact</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:0.85rem;">
+          <span>📞 +91 98765 43210</span>
+          <span>✉️ support@quickmechanic.in</span>
+          <span>🕐 Available 24/7</span>
+          <a href="http://localhost:3001" target="_blank" style="color:#f97316;text-decoration:none;font-size:0.8rem;margin-top:4px;">Admin Panel →</a>
+        </div>
+      </div>
+    </div>
+    <div style="border-top:1px solid #292524;padding-top:24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span style="font-size:0.8rem;">© 2025 QuickMechanic · Made for India's roads</span>
+      <span style="font-size:0.8rem;">💳 UPI · Card · Cash · All Accepted</span>
+    </div>
+  </div>
+</footer>
+
+<style>
+.mb-fab {
+  position:fixed;bottom:28px;right:28px;z-index:9998;
+  width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(135deg,#f97316,#ea580c);
+  border:none;cursor:pointer;
+  box-shadow:0 6px 24px rgba(249,115,22,0.45);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform 0.2s,box-shadow 0.2s;font-size:1.4rem;
+}
+.mb-fab:hover{transform:scale(1.08);box-shadow:0 8px 32px rgba(249,115,22,0.55);}
+.mb-fab:active{transform:scale(0.96);}
+.mb-fab::before{
+  content:'';position:absolute;width:58px;height:58px;border-radius:50%;
+  border:2px solid rgba(249,115,22,0.4);
+  animation:mbPulse 2.5s ease-out infinite;
+}
+@keyframes mbPulse{0%{transform:scale(1);opacity:1;}100%{transform:scale(1.7);opacity:0;}}
+
+.mb-win{
+  position:fixed;bottom:100px;right:28px;z-index:9997;
+  width:380px;max-height:620px;background:white;
+  border-radius:20px;
+  box-shadow:0 24px 80px rgba(0,0,0,0.18),0 4px 20px rgba(0,0,0,0.08);
+  display:flex;flex-direction:column;overflow:hidden;
+  transform:scale(0.9) translateY(20px);opacity:0;pointer-events:none;
+  transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1),opacity 0.2s ease;
+  transform-origin:bottom right;
+}
+.mb-win.open{transform:scale(1) translateY(0);opacity:1;pointer-events:all;}
+
+.mb-head{
+  background:linear-gradient(135deg,#1c1917 0%,#292524 100%);
+  padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.mb-msgs{
+  flex:1;overflow-y:auto;padding:14px 12px;
+  display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;background:#fafaf9;
+}
+.mb-msgs::-webkit-scrollbar{width:4px;}
+.mb-msgs::-webkit-scrollbar-thumb{background:#e7e5e4;border-radius:99px;}
+
+.mb-bot-row{display:flex;gap:8px;align-items:flex-end;}
+.mb-avatar{width:28px;height:28px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;font-size:0.8rem;box-shadow:0 2px 8px rgba(249,115,22,0.3);}
+.mb-bubble{background:white;border:1px solid #f0efee;border-radius:16px 16px 16px 3px;padding:10px 13px;max-width:290px;font-size:0.86rem;line-height:1.55;color:#1c1917;box-shadow:0 1px 4px rgba(0,0,0,0.06);animation:mbIn 0.2s ease;}
+.mb-user-row{display:flex;justify-content:flex-end;}
+.mb-user-bubble{background:linear-gradient(135deg,#f97316,#ea580c);color:white;border-radius:16px 16px 3px 16px;padding:10px 13px;max-width:260px;font-size:0.86rem;line-height:1.55;box-shadow:0 2px 8px rgba(249,115,22,0.25);animation:mbIn 0.2s ease;word-break:break-word;}
+
+.mb-typing{display:flex;gap:4px;align-items:center;padding:11px 13px;background:white;border:1px solid #f0efee;border-radius:16px 16px 16px 3px;width:fit-content;}
+.mb-typing span{width:7px;height:7px;border-radius:50%;background:#d6d3d1;animation:mbDot 1.2s ease-in-out infinite;}
+.mb-typing span:nth-child(2){animation-delay:0.2s;}
+.mb-typing span:nth-child(3){animation-delay:0.4s;}
+@keyframes mbDot{0%,60%,100%{transform:translateY(0);background:#d6d3d1;}30%{transform:translateY(-6px);background:#f97316;}}
+
+/* ETA bar */
+.mb-eta{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;margin:0 12px 6px;display:flex;align-items:center;gap:8px;font-size:0.78rem;color:#92400e;display:none;}
+
+/* Diagnostic chips */
+.mb-chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 8px;}
+.mb-chip{background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;border-radius:99px;padding:5px 11px;font-size:0.74rem;font-weight:600;cursor:pointer;transition:all 0.15s;white-space:nowrap;font-family:'DM Sans',sans-serif;}
+.mb-chip:hover{background:#f97316;border-color:#f97316;color:white;transform:translateY(-1px);}
+
+.mb-foot{padding:10px 12px;border-top:1px solid #f0efee;display:flex;gap:8px;align-items:flex-end;background:white;flex-shrink:0;}
+.mb-input{flex:1;border:1.5px solid #e7e5e4;border-radius:11px;padding:8px 12px;font-size:0.86rem;font-family:'DM Sans',sans-serif;resize:none;outline:none;line-height:1.4;min-height:36px;max-height:80px;overflow-y:auto;transition:border-color 0.15s;color:#1c1917;}
+.mb-input:focus{border-color:#f97316;}
+.mb-input::placeholder{color:#a8a29e;}
+.mb-send{width:36px;height:36px;border-radius:10px;flex-shrink:0;background:linear-gradient(135deg,#f97316,#ea580c);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform 0.15s,opacity 0.15s;box-shadow:0 2px 8px rgba(249,115,22,0.3);}
+.mb-send:hover{transform:scale(1.06);}
+.mb-send:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+.mb-badge{position:absolute;top:-2px;right:-2px;background:#ef4444;color:white;font-size:0.58rem;font-weight:800;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid white;animation:mbBounce 0.4s ease;}
+@keyframes mbBounce{0%{transform:scale(0)}60%{transform:scale(1.2)}100%{transform:scale(1)}}
+@keyframes mbIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.mb-sep{text-align:center;font-size:0.66rem;color:#a8a29e;position:relative;margin:2px 0;}
+.mb-sep::before,.mb-sep::after{content:'';position:absolute;top:50%;width:28%;height:1px;background:#f0efee;}
+.mb-sep::before{left:0;}.mb-sep::after{right:0;}
+</style>
+
+<!-- FAB -->
+<button class="mb-fab" id="mbFab" onclick="mbToggle()" title="Chat with MechBot">
+  <span id="mbFabIcon">🔧</span>
+</button>
+
+<!-- Chat Window -->
+<div class="mb-win" id="mbWin">
+  <div class="mb-head">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="position:relative;">
+        <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;font-size:1rem;box-shadow:0 3px 10px rgba(249,115,22,0.4);">🔧</div>
+        <div style="position:absolute;bottom:1px;right:1px;width:9px;height:9px;background:#22c55e;border-radius:50%;border:2px solid #1c1917;"></div>
+      </div>
+      <div>
+        <div style="color:white;font-weight:700;font-size:0.9rem;font-family:'Sora',sans-serif;letter-spacing:-0.01em;">MechBot AI</div>
+        <div style="color:#a8a29e;font-size:0.67rem;display:flex;align-items:center;gap:4px;margin-top:1px;">
+          <span style="width:5px;height:5px;background:#22c55e;border-radius:50%;display:inline-block;"></span>
+          Vehicle Diagnostic Assistant · 24/7
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button onclick="mbClear()" title="New conversation" style="background:rgba(255,255,255,0.08);border:none;cursor:pointer;color:#a8a29e;width:27px;height:27px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.8rem;" onmouseover="this.style.background='rgba(255,255,255,0.18)'" onmouseout="this.style.background='rgba(255,255,255,0.08)'">🗑️</button>
+      <button onclick="mbToggle()" style="background:rgba(255,255,255,0.08);border:none;cursor:pointer;color:white;width:27px;height:27px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;" onmouseover="this.style.background='rgba(255,255,255,0.18)'" onmouseout="this.style.background='rgba(255,255,255,0.08)'">✕</button>
+    </div>
+  </div>
+
+  <div class="mb-msgs" id="mbMsgs"></div>
+
+  <!-- ETA bar (shown only when tracking) -->
+  <div class="mb-eta" id="mbEta">
+    <span>🏍️</span>
+    <span id="mbEtaText">Mechanic on the way…</span>
+  </div>
+
+  <!-- Diagnostic quick chips -->
+  <div class="mb-chips" id="mbChips">
+    <button class="mb-chip" onclick="mbQuick('My tyre is flat 🔧')">🔧 Puncture</button>
+    <button class="mb-chip" onclick="mbQuick('Car won\'t start, battery issue')">🔋 Battery</button>
+    <button class="mb-chip" onclick="mbQuick('Brake making noise')">🛑 Brakes</button>
+    <button class="mb-chip" onclick="mbQuick('Engine issue or smoke')">⚙️ Engine</button>
+    <button class="mb-chip" onclick="mbQuick('AC not cooling')">❄️ AC Problem</button>
+    <button class="mb-chip" onclick="mbQuick('What is the pricing?')">💰 Pricing</button>
+    <button class="mb-chip" onclick="mbQuick('How do I book a mechanic?')">📍 Book Now</button>
+    <button class="mb-chip" onclick="mbQuick('How long until mechanic arrives?')">⏱️ ETA</button>
+  </div>
+
+  <div class="mb-foot">
+    <textarea class="mb-input" id="mbInput" placeholder="Describe your vehicle problem…" rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();mbSend()}"
+      oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,80)+'px'"></textarea>
+    <button class="mb-send" id="mbSendBtn" onclick="mbSend()">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.nav-link').forEach(a => {
+  const h = a.getAttribute('href');
+  if (h === location.pathname || (h !== '/' && location.pathname.startsWith(h))) a.classList.add('active');
+});
+
+// ── MECHBOT STATE ────────────────────────────────────────
+let mbOpen    = false;
+let mbLoading = false;
+let mbHistory = [];
+
+const GREETING_HTML = `👋 <strong>Namaste!</strong> I'm MechBot — your AI vehicle repair assistant.<br><br>Tell me what's wrong with your vehicle and I'll <strong>diagnose the problem</strong>, give you an <strong>accurate price estimate</strong>, and help you get a mechanic! 🔧<br><br><em style="color:#78716c;font-size:0.82em;">I'll ask a few quick questions to give you the most accurate quote.</em>`;
+
+function mbRenderGreeting() {
+  document.getElementById('mbMsgs').innerHTML = '';
+  mbAddBotMsg(GREETING_HTML);
+}
+
+function mbToggle() {
+  mbOpen = !mbOpen;
+  document.getElementById('mbWin').classList.toggle('open', mbOpen);
+  document.getElementById('mbFabIcon').textContent = mbOpen ? '✕' : '🔧';
+  if (mbOpen) {
+    if (!document.getElementById('mbMsgs').children.length) mbRenderGreeting();
+    setTimeout(() => document.getElementById('mbInput').focus(), 280);
+    const badge = document.getElementById('mbFabBadge');
+    if (badge) badge.remove();
+  }
+}
+
+function mbClear() {
+  mbHistory = [];
+  document.getElementById('mbMsgs').innerHTML = '';
+  document.getElementById('mbChips').style.display = 'flex';
+  mbRenderGreeting();
+}
+
+function mbAddBotMsg(html) {
+  const msgs = document.getElementById('mbMsgs');
+  const row  = document.createElement('div');
+  row.className = 'mb-bot-row';
+  row.innerHTML = `<div class="mb-avatar">🔧</div><div class="mb-bubble">${html}</div>`;
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function mbAddUserMsg(text) {
+  const msgs = document.getElementById('mbMsgs');
+  const row  = document.createElement('div');
+  row.className = 'mb-user-row';
+  row.innerHTML = `<div class="mb-user-bubble">${esc(text)}</div>`;
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function mbShowTyping() {
+  const msgs = document.getElementById('mbMsgs');
+  const row  = document.createElement('div');
+  row.className = 'mb-bot-row'; row.id = 'mbTyping';
+  row.innerHTML = `<div class="mb-avatar">🔧</div><div class="mb-typing"><span></span><span></span><span></span></div>`;
+  msgs.appendChild(row);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+function mbHideTyping() { document.getElementById('mbTyping')?.remove(); }
+
+function mbQuick(text) {
+  document.getElementById('mbChips').style.display = 'none';
+  mbSend(text);
+}
+
+async function mbSend(prefill) {
+  const input = document.getElementById('mbInput');
+  const msg   = prefill || input.value.trim();
+  if (!msg || mbLoading) return;
+
+  mbAddUserMsg(msg);
+  input.value = ''; input.style.height = 'auto';
+  mbLoading = true;
+  document.getElementById('mbSendBtn').disabled = true;
+  mbShowTyping();
+  mbHistory.push({ role: 'user', content: msg });
+
+  try {
+    const res  = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, history: mbHistory.slice(0, -1) }),
+    });
+    const data = await res.json();
+    mbHideTyping();
+
+    const reply = data.reply || '🤔 Try again or call +91 98765 43210.';
+    mbAddBotMsg(reply);
+    mbHistory.push({ role: 'assistant', content: reply.replace(/<[^>]+>/g, '') });
+
+    // Show chips again every 6 exchanges
+    if (mbHistory.length > 0 && mbHistory.length % 8 === 0)
+      document.getElementById('mbChips').style.display = 'flex';
+
+    // No API needed - engine always works
+    if (data.fallback) {
+      // slight indicator only - engine is still smart
+    }
+  } catch(e) {
+    mbHideTyping();
+    mbAddBotMsg('😅 Network issue! Try again or call <strong>+91 98765 43210</strong>.');
+    mbHistory.pop();
+  } finally {
+    mbLoading = false;
+    document.getElementById('mbSendBtn').disabled = false;
+    document.getElementById('mbInput').focus();
+  }
+}
+
+// Show ETA from status page events (if Socket.IO is loaded)
+if (typeof io !== 'undefined') {
+  const etaBar  = document.getElementById('mbEta');
+  const etaText = document.getElementById('mbEtaText');
+  // Listen globally — we'll pick this up if user has a request open
+  document.addEventListener('mechanic_eta', e => {
+    const { distKm, etaMin } = e.detail || {};
+    if (distKm && etaMin) {
+      etaBar.style.display = 'flex';
+      etaText.textContent  = `Mechanic is ${distKm} km away · ~${etaMin} min ETA`;
+    }
+  });
+}
+
+function esc(t) {
+  const d = document.createElement('div');
+  d.appendChild(document.createTextNode(t));
+  return d.innerHTML;
+}
+
+// Attention nudge after 10s
+setTimeout(() => {
+  if (!mbOpen) {
+    const fab  = document.getElementById('mbFab');
+    const b    = document.createElement('div');
+    b.className = 'mb-badge'; b.id = 'mbFabBadge'; b.textContent = '1';
+    fab.appendChild(b);
+  }
+}, 10000);
+</script>
+</body>
+</html>

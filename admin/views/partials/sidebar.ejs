@@ -1,0 +1,44 @@
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon">🔧</div>
+    <div>
+      <div style="font-weight:800;color:white;font-size:0.92rem;line-height:1.1;">QuickMechanic</div>
+      <div style="font-size:0.6rem;color:#3b82f6;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-top:1px;">Admin · Port 3001</div>
+    </div>
+  </div>
+
+  <div class="sidebar-section-label">Main</div>
+  <a href="/dashboard" class="nav-item <%= typeof active!=='undefined'&&active==='dashboard'?'active':'' %>">
+    <span class="icon">📊</span> Dashboard
+  </a>
+  <a href="/requests" class="nav-item <%= typeof active!=='undefined'&&active==='requests'?'active':'' %>">
+    <span class="icon">📋</span> All Requests
+  </a>
+  <a href="/payments" class="nav-item <%= typeof active!=='undefined'&&active==='payments'?'active':'' %>">
+    <span class="icon">💳</span> Payments
+  </a>
+  <a href="/ratings" class="nav-item <%= typeof active!=='undefined'&&active==='ratings'?'active':'' %>">
+    <span class="icon">⭐</span> Ratings
+  </a>
+  <a href="/users" class="nav-item <%= typeof active!=='undefined'&&active==='users'?'active':'' %>">
+    <span class="icon">👥</span> Users
+  </a>
+
+  <div class="sidebar-section-label">Site</div>
+  <a href="http://localhost:3000" target="_blank" class="nav-item">
+    <span class="icon">🌐</span> Customer App
+  </a>
+
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar"><%= user.name.charAt(0).toUpperCase() %></div>
+      <div style="overflow:hidden;">
+        <div style="font-weight:700;font-size:0.82rem;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><%= user.name %></div>
+        <div style="font-size:0.6rem;color:#ef4444;font-weight:700;letter-spacing:0.08em;">ADMINISTRATOR</div>
+      </div>
+    </div>
+    <a href="/logout" class="nav-item" style="color:#ef4444;">
+      <span class="icon">🚪</span> Logout
+    </a>
+  </div>
+</aside>

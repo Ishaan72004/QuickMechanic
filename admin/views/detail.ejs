@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Request #<%= request.id %> – Admin</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+<%- include('partials/sidebar',{active:'requests'}) %>
+<main class="main-content">
+
+  <div style="margin-bottom:6px;font-size:0.8rem;color:var(--muted);">
+    <a href="/requests" style="color:var(--accent);text-decoration:none;">← All Requests</a>
+    <span style="margin:0 6px;opacity:0.4;">/</span>
+    <span>Request #<%= request.id %></span>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:24px;" class="fade-up">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <h1 style="font-size:1.4rem;font-weight:800;color:white;">Request #<%= request.id %></h1>
+      <% if(request.urgency==='urgent'){ %><span class="badge b-urgent">🔴 URGENT</span><% } %>
+    </div>
+    <span class="badge b-<%= request.status.toLowerCase() %>" style="font-size:0.82rem;padding:5px 14px;">
+      <%= request.status==='Pending'?'⏳':request.status==='Accepted'?'🔧':'✅' %> <%= request.status %>
+    </span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Details -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="panel fade-up">
+        <div class="panel-header"><span class="panel-title">📋 Request Details</span></div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:12px;">
+          <% [
+            ['👤','Customer',   request.name],
+            ['📧','Email',      request.user_email||'—'],
+            ['📞','Phone',      request.user_phone||'—'],
+            ['🚗','Vehicle',    request.vehicle_type],
+            ['🔩','Problem',    request.problem],
+            ['📍','Location',   request.location_text],
+            ['🌐','Coords',     request.latitude.toFixed(4)+'°N, '+request.longitude.toFixed(4)+'°E'],
+            ['⏱️','Est. Time',  (request.estimated_time||'?')+' min'],
+            ['🕐','Submitted',  new Date(request.created_at).toLocaleString('en-IN')],
+          ].forEach(([i,l,v])=>{ %>
+          <div class="detail-row">
+            <div class="detail-icon"><%= i %></div>
+            <div><div class="detail-label"><%= l %></div><div class="detail-value"><%= v %></div></div>
+          </div>
+          <% }) %>
+
+          <div style="display:flex;gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);">
+            <div class="detail-icon" style="background:rgba(167,139,250,0.12);">💰</div>
+            <div><div class="detail-label">Price</div><div style="font-size:1.4rem;font-weight:800;color:#a78bfa;">₹<%= request.price %></div></div>
+          </div>
+
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="detail-icon" style="background:rgba(34,197,94,0.1);">💳</div>
+            <div>
+              <div class="detail-label">Payment</div>
+              <span class="badge <%= request.payment_status==='paid'?'b-paid':'b-unpaid' %>"><%= request.payment_status==='paid'?'✅ Paid':'💳 Unpaid' %></span>
+              <% if(payment){ %><div style="font-size:0.72rem;color:var(--muted);margin-top:3px;font-family:'JetBrains Mono',monospace;"><%= payment.transaction_id %> · <%= payment.method.toUpperCase() %></div><% } %>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Control -->
+        <div style="padding:16px 20px;border-top:1px solid var(--border);">
+          <div class="panel-title" style="margin-bottom:12px;display:block;">🔄 Update Status</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="statusBtns">
+            <% if(request.status==='Pending'){ %>
+              <button class="btn btn-blue" onclick="upd(<%= request.id %>,'Accepted')">⚡ Accept Request</button>
+            <% } else if(request.status==='Accepted'){ %>
+              <button class="btn btn-green" onclick="upd(<%= request.id %>,'Completed')">✅ Mark Completed</button>
+            <% } else { %>
+              <span style="color:var(--muted2);font-size:0.85rem;">✅ This request is completed.</span>
+            <% } %>
+          </div>
+          <div id="statusMsg" style="display:none;margin-top:8px;font-size:0.82rem;color:#22c55e;font-weight:600;"></div>
+        </div>
+      </div>
+
+      <!-- Rating Card -->
+      <% if(request.status==='Completed'){ %>
+      <div class="panel fade-up">
+        <div class="panel-header"><span class="panel-title">⭐ Customer Rating</span></div>
+        <div style="padding:16px;">
+          <% if(rating){ %>
+          <div style="display:flex;gap:2px;margin-bottom:6px;">
+            <% for(let i=1;i<=5;i++){ %><span style="font-size:1.5rem;color:<%= i<=rating.stars?'#fbbf24':'rgba(255,255,255,0.1)' %>;">★</span><% } %>
+            <span style="color:var(--muted);font-size:0.85rem;margin-left:8px;align-self:center;"><%= rating.stars %>/5 stars</span>
+          </div>
+          <% if(rating.comment){ %><div style="font-style:italic;color:var(--muted);font-size:0.85rem;">"<%= rating.comment %>"</div><% } %>
+          <div style="font-size:0.72rem;color:var(--muted2);margin-top:6px;"><%= new Date(rating.created_at).toLocaleString('en-IN') %></div>
+          <% } else { %>
+          <div style="color:var(--muted2);font-size:0.85rem;text-align:center;padding:12px;">No rating submitted yet</div>
+          <% } %>
+        </div>
+      </div>
+      <% } %>
+
+      <!-- Uploaded Image -->
+      <% if(request.image_path){ %>
+      <div class="panel fade-up">
+        <div class="panel-header"><span class="panel-title">📸 Vehicle Photo</span></div>
+        <div style="padding:14px;">
+          <img src="/customer-uploads/<%= request.image_path.split('/').pop() %>" alt="Vehicle issue"
+            style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;border:1px solid var(--border);">
+        </div>
+      </div>
+      <% } %>
+    </div>
+
+    <!-- Map + Mechanic tracking -->
+    <div class="panel fade-up" style="overflow:hidden;">
+      <div class="panel-header">
+        <span class="panel-title">📍 Location</span>
+        <% if(request.status==='Accepted'){ %>
+        <span style="color:#60a5fa;font-size:0.75rem;font-weight:600;">🔵 Mechanic tracking active</span>
+        <% } %>
+      </div>
+      <div style="padding:0;">
+        <div id="map" style="height:460px;"></div>
+      </div>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:16px;">
+        <span>📍 <strong style="color:#f97316;"><%= request.name %></strong></span>
+        <% if(request.status==='Accepted'){ %><span>🔵 <strong style="color:#60a5fa;">Mechanic</strong></span><% } %>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+// Map
+const map = L.map('map').setView([<%= request.latitude %>, <%= request.longitude %>], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+
+const custIcon = L.divIcon({
+  html: '<div style="background:#f97316;color:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;box-shadow:0 2px 8px rgba(249,115,22,0.5);border:2px solid white;">📍</div>',
+  iconSize: [34,34], iconAnchor: [17,17], className:''
+});
+L.marker([<%= request.latitude %>, <%= request.longitude %>], {icon: custIcon}).addTo(map)
+  .bindPopup(`<strong>📍 <%= request.name %></strong><br><%= request.problem %>`).openPopup();
+
+<% if(request.status==='Accepted' && request.mechanic_lat){ %>
+const mechIcon = L.divIcon({
+  html: '<div style="background:#2563eb;color:white;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;box-shadow:0 2px 8px rgba(37,99,235,0.5);border:2px solid white;">🏍️</div>',
+  iconSize: [34,34], iconAnchor: [17,17], className:''
+});
+L.marker([<%= request.mechanic_lat %>, <%= request.mechanic_lng %>], {icon: mechIcon}).addTo(map)
+  .bindPopup('<strong>🔧 Mechanic</strong><br>En route!');
+map.fitBounds([[<%= request.latitude %>, <%= request.longitude %>],[<%= request.mechanic_lat %>, <%= request.mechanic_lng %>]], {padding:[40,40]});
+<% } %>
+
+// Status update
+async function upd(id, status) {
+  const btns = document.getElementById('statusBtns');
+  btns.innerHTML = '<span style="color:var(--muted);font-size:0.85rem;">⏳ Updating...</span>';
+  const r = await fetch('/update-status', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, status }),
+  });
+  const d = await r.json();
+  if (d.success) {
+    document.getElementById('statusMsg').style.display = 'block';
+    document.getElementById('statusMsg').textContent = `✅ Status updated to ${status}`;
+    if (status === 'Accepted')
+      btns.innerHTML = `<button class="btn btn-green" onclick="upd(${id},'Completed')">✅ Mark Completed</button>`;
+    else
+      btns.innerHTML = '<span style="color:#22c55e;font-size:0.85rem;">✅ Request completed.</span>';
+  }
+}
+</script>
+</body>
+</html>

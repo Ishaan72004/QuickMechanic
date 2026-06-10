@@ -1,0 +1,363 @@
+<%- include('partials/header',{title:'Pay ₹'+request.price}) %>
+
+<style>
+/* Card flip */
+.card-scene { width:100%; height:180px; perspective:800px; cursor:pointer; margin-bottom:20px; }
+.card-3d { width:100%; height:100%; position:relative; transform-style:preserve-3d; transition:transform 0.7s cubic-bezier(0.4,0.2,0.2,1); }
+.card-scene.flipped .card-3d { transform:rotateY(180deg); }
+.card-face { position:absolute; width:100%; height:100%; backface-visibility:hidden; border-radius:16px; padding:22px 24px; }
+.card-front { background:linear-gradient(135deg,#1e3a5f,#1e40af,#2563eb); color:white; }
+.card-back  { background:linear-gradient(135deg,#1e40af,#1e3a5f); transform:rotateY(180deg); display:flex; flex-direction:column; justify-content:center; }
+.cvv-strip  { background:#1a1a1a; height:38px; margin:-8px -24px 16px; border-radius:0; }
+.cvv-box    { background:white; border-radius:6px; padding:6px 14px; text-align:right; color:#1c1917; font-family:monospace; font-size:1rem; letter-spacing:4px; width:80px; margin-left:auto; }
+
+/* Method tabs */
+.pay-tab { border:2px solid #e7e5e4; border-radius:14px; padding:14px 8px; cursor:pointer; background:white; text-align:center; transition:all 0.2s; }
+.pay-tab.active { border-color:#f97316; background:#fff7ed; transform:translateY(-2px); box-shadow:0 4px 14px rgba(249,115,22,0.15); }
+
+/* Processing steps */
+.proc-step { display:flex; align-items:center; gap:12px; padding:10px 0; opacity:0.3; transition:opacity 0.4s; }
+.proc-step.done { opacity:1; }
+.proc-step.active { opacity:1; }
+.proc-dot { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.85rem; flex-shrink:0; background:#e7e5e4; }
+.proc-step.done .proc-dot  { background:#22c55e; color:white; }
+.proc-step.active .proc-dot { background:#f97316; color:white; animation:procSpin 1s linear infinite; }
+@keyframes procSpin { to { transform:rotate(360deg); } }
+
+/* UPI QR */
+.qr-box { width:160px; height:160px; margin:0 auto 12px; background:white; border-radius:12px; padding:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 20px rgba(0,0,0,0.1); position:relative; overflow:hidden; }
+.qr-scan-line { position:absolute; left:12px; right:12px; height:2px; background:linear-gradient(90deg,transparent,#f97316,transparent); animation:qrScan 2s ease-in-out infinite; top:12px; }
+@keyframes qrScan { 0%,100%{top:12px;} 50%{top:136px;} }
+
+/* Shimmer loading */
+@keyframes shimmer { from{background-position:-200% 0;} to{background-position:200% 0;} }
+.shimmer { background:linear-gradient(90deg,#f5f5f4 25%,#e7e5e4 50%,#f5f5f4 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; border-radius:8px; }
+</style>
+
+<div style="max-width:700px;margin:0 auto;padding:32px 24px 80px;">
+  <div style="margin-bottom:18px;">
+    <a href="/status/<%= request.id %>" style="color:#f97316;font-weight:600;text-decoration:none;font-size:0.88rem;">← Back to Tracking</a>
+  </div>
+
+  <!-- Order card -->
+  <div style="background:linear-gradient(135deg,#fff7ed,#fef3c7);border:1px solid #fed7aa;border-radius:18px;padding:20px 24px;margin-bottom:20px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#a8a29e;margin-bottom:4px;">Request #<%= request.id %> · <%= request.urgency==='urgent'?'🔴 Urgent':'🟢 Normal' %></div>
+        <div style="font-family:'Sora',sans-serif;font-weight:700;color:#1c1917;font-size:1rem;"><%= request.vehicle_type %> — <%= request.problem.substring(0,45) %></div>
+        <div style="font-size:0.8rem;color:#78716c;margin-top:3px;">📍 <%= request.location_text %> · 🧑‍🔧 Rajesh Kumar</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.65rem;color:#a8a29e;margin-bottom:2px;">Total Due</div>
+        <div style="font-family:'Sora',sans-serif;font-size:2.4rem;font-weight:800;color:#f97316;line-height:1;">₹<%= request.price %></div>
+        <div style="font-size:0.72rem;color:#16a34a;font-weight:700;margin-top:3px;">✅ Repair Completed</div>
+      </div>
+    </div>
+    <!-- Breakdown -->
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #fed7aa;display:flex;gap:16px;flex-wrap:wrap;">
+      <% const base=request.price/(request.urgency==='urgent'?1.5:1)/(request.vehicle_type==='SUV'?1.2:request.vehicle_type==='Truck'?1.5:request.vehicle_type==='Bike'||request.vehicle_type==='Scooter'?0.7:1); %>
+      <div style="font-size:0.75rem;color:#92400e;"><span style="font-weight:600;">Base:</span> ₹<%= Math.round(base) %></div>
+      <% if(request.urgency==='urgent'){ %><div style="font-size:0.75rem;color:#dc2626;"><span style="font-weight:600;">Urgent:</span> ×1.5</div><% } %>
+      <% if(['SUV','Truck','Bike','Scooter'].includes(request.vehicle_type)){ %><div style="font-size:0.75rem;color:#2563eb;"><span style="font-weight:600;"><%= request.vehicle_type %>:</span> ×<%= request.vehicle_type==='SUV'?'1.2':request.vehicle_type==='Truck'?'1.5':request.vehicle_type==='Bike'?'0.7':'0.75' %></div><% } %>
+      <div style="font-size:0.75rem;color:#f97316;font-weight:700;margin-left:auto;">= ₹<%= request.price %></div>
+    </div>
+  </div>
+
+  <% if(error){ %>
+  <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px 16px;color:#dc2626;font-size:0.85rem;margin-bottom:16px;display:flex;gap:8px;align-items:center;">⚠️ <%= error %></div>
+  <% } %>
+
+  <div class="card" style="padding:28px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h2 style="font-family:'Sora',sans-serif;font-size:1.2rem;font-weight:800;color:#1c1917;">Choose Payment Method</h2>
+        <p style="font-size:0.76rem;color:#a8a29e;margin-top:2px;">Simulated demo — no real transaction processed</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:6px 12px;">
+        <span style="font-size:0.7rem;color:#166534;font-weight:700;">🔒 SSL Secured</span>
+      </div>
+    </div>
+
+    <!-- Method tabs -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px;">
+      <% [['card','💳','Card','Debit / Credit'],['upi','📱','UPI','GPay · PhonePe'],['cash','💵','Cash','Pay in hand']].forEach(([val,icon,title,sub],idx)=>{ %>
+      <div class="pay-tab <%= idx===0?'active':'' %>" id="tab-<%= val %>" onclick="switchTab('<%= val %>')">
+        <div style="font-size:1.6rem;margin-bottom:5px;"><%= icon %></div>
+        <div style="font-weight:700;font-size:0.85rem;color:#1c1917;"><%= title %></div>
+        <div style="font-size:0.7rem;color:#a8a29e;"><%= sub %></div>
+      </div>
+      <% }) %>
+    </div>
+
+    <!-- ═══ CARD PANEL ═══ -->
+    <div id="panel-card">
+      <!-- Interactive card preview -->
+      <div class="card-scene" id="cardScene" onclick="document.getElementById('cardScene').classList.toggle('flipped')" title="Click to flip">
+        <div class="card-3d">
+          <!-- Front -->
+          <div class="card-face card-front">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;">
+              <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:0.95rem;letter-spacing:0.05em;">QuickMechanic</div>
+              <div id="cardBrandLogo" style="font-size:1.6rem;">💳</div>
+            </div>
+            <!-- Chip -->
+            <div style="width:36px;height:28px;background:linear-gradient(135deg,#fbbf24,#f59e0b);border-radius:5px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;">
+              <div style="width:22px;height:14px;border:1.5px solid rgba(255,255,255,0.3);border-radius:2px;"></div>
+            </div>
+            <div style="font-family:monospace;font-size:1.05rem;letter-spacing:3px;margin-bottom:16px;" id="cardNumDisplay">•••• •••• •••• ••••</div>
+            <div style="display:flex;justify-content:space-between;font-size:0.72rem;opacity:0.8;">
+              <div><div style="opacity:0.6;font-size:0.6rem;text-transform:uppercase;margin-bottom:2px;">Card Holder</div><div id="cardNameDisplay">YOUR NAME</div></div>
+              <div style="text-align:right;"><div style="opacity:0.6;font-size:0.6rem;text-transform:uppercase;margin-bottom:2px;">Expires</div><div id="cardExpDisplay">MM/YY</div></div>
+            </div>
+          </div>
+          <!-- Back -->
+          <div class="card-face card-back">
+            <div class="cvv-strip"></div>
+            <div style="font-size:0.65rem;color:rgba(255,255,255,0.6);margin-bottom:6px;text-align:right;">CVV</div>
+            <div class="cvv-box" id="cvvDisplay">•••</div>
+            <div style="font-size:0.65rem;color:rgba(255,255,255,0.5);margin-top:12px;text-align:center;">Click to flip card</div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:0.7rem;color:#a8a29e;text-align:center;margin-bottom:16px;">👆 Click card to see CVV side</div>
+
+      <form method="POST" action="/pay/<%= request.id %>" id="cardForm">
+        <input type="hidden" name="method" value="card">
+        <div style="display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px;">
+          <div>
+            <label class="label">Cardholder Name</label>
+            <input type="text" name="card_name" id="cardNameIn" class="input" placeholder="Name as on card"
+              oninput="document.getElementById('cardNameDisplay').textContent=this.value.toUpperCase()||'YOUR NAME'">
+          </div>
+          <div>
+            <label class="label">Card Number</label>
+            <div style="position:relative;">
+              <input type="text" name="card_number" id="cardNumIn" class="input" placeholder="1234 5678 9012 3456" maxlength="19"
+                oninput="fmtCard(this)" style="padding-right:70px;">
+              <div id="cardBrand" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:1.1rem;"></div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div>
+              <label class="label">Expiry (MM/YY)</label>
+              <input type="text" name="card_expiry" id="cardExpIn" class="input" placeholder="MM/YY" maxlength="5"
+                oninput="let v=this.value.replace(/\D/g,'');if(v.length>=2)v=v.slice(0,2)+'/'+v.slice(2);this.value=v;document.getElementById('cardExpDisplay').textContent=this.value||'MM/YY'">
+            </div>
+            <div>
+              <label class="label">CVV</label>
+              <input type="password" name="card_cvv" id="cardCvvIn" class="input" placeholder="•••" maxlength="4"
+                onfocus="document.getElementById('cardScene').classList.add('flipped')"
+                onblur="document.getElementById('cardScene').classList.remove('flipped')"
+                oninput="document.getElementById('cvvDisplay').textContent=this.value.replace(/./g,'•')||'•••'">
+            </div>
+          </div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:0.78rem;color:#166534;">
+          🧪 <strong>Demo:</strong> Try <code style="background:#bbf7d0;padding:1px 5px;border-radius:4px;">4242 4242 4242 4242</code> · any future date · any CVV
+        </div>
+        <!-- Quick fill test cards -->
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;">
+          <% [['💙 Visa','4242 4242 4242 4242'],['🔴 Master','5500 0000 0000 0004'],['🟠 RuPay','6071 0000 0000 0003']].forEach(([l,n])=>{ %>
+          <button type="button" onclick="fillCard('<%= n %>')" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:8px;padding:4px 10px;font-size:0.72rem;font-weight:600;cursor:pointer;"><%= l %></button>
+          <% }) %>
+          <span style="font-size:0.7rem;color:#a8a29e;align-self:center;margin-left:4px;">Quick test cards</span>
+        </div>
+        <button type="submit" class="btn btn-primary" id="cardBtn" style="width:100%;justify-content:center;font-size:1rem;padding:15px;">
+          🔒 Pay ₹<%= request.price %> Securely
+        </button>
+      </form>
+    </div>
+
+    <!-- ═══ UPI PANEL ═══ -->
+    <div id="panel-upi" style="display:none;">
+      <div style="text-align:center;margin-bottom:18px;">
+        <!-- Simulated QR Code -->
+        <div class="qr-box">
+          <div class="qr-scan-line"></div>
+          <svg width="136" height="136" viewBox="0 0 136 136">
+            <!-- QR pattern simulation -->
+            <rect width="136" height="136" fill="white"/>
+            <rect x="4" y="4" width="40" height="40" rx="3" fill="#1c1917"/>
+            <rect x="8" y="8" width="32" height="32" rx="2" fill="white"/>
+            <rect x="12" y="12" width="24" height="24" rx="1" fill="#1c1917"/>
+            <rect x="92" y="4" width="40" height="40" rx="3" fill="#1c1917"/>
+            <rect x="96" y="8" width="32" height="32" rx="2" fill="white"/>
+            <rect x="100" y="12" width="24" height="24" rx="1" fill="#1c1917"/>
+            <rect x="4" y="92" width="40" height="40" rx="3" fill="#1c1917"/>
+            <rect x="8" y="96" width="32" height="32" rx="2" fill="white"/>
+            <rect x="12" y="100" width="24" height="24" rx="1" fill="#1c1917"/>
+            <!-- Middle data cells -->
+            <% for(let r=0;r<8;r++){for(let c=0;c<8;c++){if(Math.random()>0.5){ %>
+            <rect x="<%= 48+c*5 %>" y="<%= 48+r*5 %>" width="4" height="4" fill="#1c1917"/>
+            <% }}} %>
+            <!-- Bottom row -->
+            <% for(let c=0;c<16;c++){if(Math.random()>0.45){ %>
+            <rect x="<%= 4+c*8 %>" y="52" width="6" height="6" fill="#1c1917"/>
+            <% }} %>
+            <!-- Right col -->
+            <% for(let r=0;r<16;r++){if(Math.random()>0.45){ %>
+            <rect x="52" y="<%= 4+r*8 %>" width="6" height="6" fill="#1c1917"/>
+            <% }} %>
+            <!-- Center logo -->
+            <rect x="56" y="56" width="24" height="24" rx="4" fill="#f97316"/>
+            <text x="68" y="73" text-anchor="middle" fill="white" font-size="13" font-weight="bold">QM</text>
+          </svg>
+        </div>
+        <div style="font-size:0.8rem;color:#78716c;margin-bottom:4px;">Scan with any UPI app</div>
+        <div style="font-family:'Sora',sans-serif;font-weight:700;color:#1c1917;font-size:1.1rem;">quickmechanic@upi</div>
+        <div style="font-size:0.75rem;color:#a8a29e;margin-top:2px;">Amount: <strong style="color:#f97316;">₹<%= request.price %></strong></div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;">
+        <% [['🟢','GPay','gpay'],['🟣','PhonePe','phonepe'],['🔵','Paytm','paytm'],['🟠','BHIM','bhim'],['⚫','NEFT','ybl']].forEach(([e,n,s])=>{ %>
+        <button type="button" onclick="fillUpi('9876543210@<%= s %>')"
+          style="display:flex;align-items:center;gap:5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:99px;padding:6px 12px;font-size:0.75rem;font-weight:600;cursor:pointer;color:#9a3412;">
+          <span><%= e %></span><span><%= n %></span>
+        </button>
+        <% }) %>
+      </div>
+
+      <form method="POST" action="/pay/<%= request.id %>" id="upiForm">
+        <input type="hidden" name="method" value="upi">
+        <label class="label">Or enter UPI ID manually</label>
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <input type="text" name="upi_id" id="upiId" class="input" placeholder="yourname@gpay" style="flex:1;">
+          <button type="button" onclick="verifyUpi()" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;padding:10px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;white-space:nowrap;">Verify ✓</button>
+        </div>
+        <div id="upiVerifyMsg" style="display:none;margin-bottom:12px;font-size:0.8rem;font-weight:600;color:#16a34a;">✅ UPI ID verified — linked to Rajesh S.</div>
+        <button type="submit" class="btn btn-primary" id="upiBtn" style="width:100%;justify-content:center;font-size:1rem;padding:15px;">
+          📱 Pay ₹<%= request.price %> via UPI
+        </button>
+      </form>
+    </div>
+
+    <!-- ═══ CASH PANEL ═══ -->
+    <div id="panel-cash" style="display:none;">
+      <div style="background:linear-gradient(135deg,#fef9c3,#fef3c7);border:1px solid #fde68a;border-radius:16px;padding:24px;text-align:center;margin-bottom:18px;">
+        <div style="font-size:3rem;margin-bottom:10px;">💵</div>
+        <div style="font-family:'Sora',sans-serif;font-weight:800;color:#92400e;font-size:1.2rem;margin-bottom:6px;">₹<%= request.price %></div>
+        <div style="font-size:0.85rem;color:#78716c;">Pay Rajesh Kumar directly in cash</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+        <% [['💵','Keep exact change of ₹'+request.price+' ready'],['📄','Ask for a handwritten receipt'],['⭐','Rate your experience after payment'],['📞','Call support if any issue: +91 98765 43210']].forEach(([i,t])=>{ %>
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;">
+          <span style="font-size:1rem;flex-shrink:0;"><%= i %></span>
+          <span style="font-size:0.84rem;color:#78716c;"><%= t %></span>
+        </div>
+        <% }) %>
+      </div>
+      <form method="POST" action="/pay/<%= request.id %>">
+        <input type="hidden" name="method" value="cash">
+        <button type="submit" class="btn" style="width:100%;justify-content:center;font-size:1rem;padding:15px;background:linear-gradient(135deg,#16a34a,#15803d);color:white;border:none;border-radius:12px;font-weight:700;cursor:pointer;">
+          💵 Confirm Cash Payment of ₹<%= request.price %>
+        </button>
+      </form>
+    </div>
+
+    <!-- Security strip -->
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f5f5f4;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;">
+      <span style="font-size:0.7rem;color:#a8a29e;">🔒 256-bit Encrypted (Demo)</span>
+      <span style="font-size:0.7rem;color:#a8a29e;">🛡️ PCI-DSS Simulated</span>
+      <span style="font-size:0.7rem;color:#a8a29e;">✅ Data stays local</span>
+    </div>
+  </div>
+
+  <!-- Processing overlay -->
+  <div id="processingOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:9999;align-items:center;justify-content:center;">
+    <div style="background:white;border-radius:20px;padding:36px;max-width:340px;width:90%;text-align:center;">
+      <div style="font-size:2.5rem;margin-bottom:12px;">🔒</div>
+      <h3 style="font-family:'Sora',sans-serif;font-weight:800;color:#1c1917;margin-bottom:6px;">Processing Payment</h3>
+      <p style="font-size:0.82rem;color:#78716c;margin-bottom:24px;">Please wait while we confirm your payment</p>
+      <div style="text-align:left;margin-bottom:20px;">
+        <% [['Connecting to payment gateway','step1'],['Verifying card details','step2'],['Authorising ₹'+request.price,'step3'],['Confirming with bank','step4']].forEach(([l,id])=>{ %>
+        <div class="proc-step" id="<%= id %>">
+          <div class="proc-dot">●</div>
+          <span style="font-size:0.85rem;color:#1c1917;"><%= l %></span>
+        </div>
+        <% }) %>
+      </div>
+      <div style="background:#f5f5f4;border-radius:99px;height:6px;overflow:hidden;">
+        <div id="procBar" style="height:100%;background:linear-gradient(90deg,#f97316,#ea580c);border-radius:99px;width:0%;transition:width 0.5s ease;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(m) {
+  ['card','upi','cash'].forEach(x => {
+    document.getElementById('tab-'+x).classList.toggle('active', x===m);
+    document.getElementById('panel-'+x).style.display = x===m ? 'block' : 'none';
+  });
+}
+
+// Card number formatter + brand detection
+function fmtCard(el) {
+  let v = el.value.replace(/\D/g,'').slice(0,16);
+  el.value = v.replace(/(.{4})/g,'$1 ').trim();
+  document.getElementById('cardNumDisplay').textContent = (el.value || '•••• •••• •••• ••••').padEnd(19,'•').substring(0,19);
+  const brands = [
+    [/^4/,'💙 Visa','💙'],
+    [/^5[1-5]/,'🔴 Mastercard','🔴'],
+    [/^3[47]/,'💚 Amex','💚'],
+    [/^6/,'🟠 RuPay','🟠'],
+  ];
+  const n = v;
+  const brand = brands.find(([re])=>re.test(n));
+  document.getElementById('cardBrand').textContent      = brand?brand[2]:'';
+  document.getElementById('cardBrandLogo').textContent  = brand?brand[2]:'💳';
+}
+
+function fillCard(num) {
+  document.getElementById('cardNumIn').value = num;
+  fmtCard(document.getElementById('cardNumIn'));
+  document.getElementById('cardExpIn').value = '12/28';
+  document.getElementById('cardExpDisplay').textContent = '12/28';
+}
+
+function fillUpi(id) {
+  document.getElementById('upiId').value = id;
+}
+
+function verifyUpi() {
+  const v = document.getElementById('upiId').value.trim();
+  if (!v) return;
+  const msg = document.getElementById('upiVerifyMsg');
+  msg.textContent = '⏳ Verifying…'; msg.style.display = 'block'; msg.style.color = '#d97706';
+  setTimeout(() => {
+    msg.textContent = '✅ UPI ID verified — linked to account';
+    msg.style.color = '#16a34a';
+  }, 1200);
+}
+
+// Card form → processing overlay
+document.getElementById('cardForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const overlay = document.getElementById('processingOverlay');
+  overlay.style.display = 'flex';
+  const steps = ['step1','step2','step3','step4'];
+  const delays = [0, 900, 1800, 2700];
+  const bar = document.getElementById('procBar');
+  steps.forEach((id,i) => {
+    setTimeout(()=>{
+      steps.slice(0,i).forEach(s=>{ const el=document.getElementById(s); el.classList.remove('active'); el.classList.add('done'); el.querySelector('.proc-dot').textContent='✓'; });
+      document.getElementById(id).classList.add('active');
+      document.getElementById(id).querySelector('.proc-dot').textContent='⟳';
+      bar.style.width = ((i+1)/steps.length*85)+'%';
+    }, delays[i]);
+  });
+  setTimeout(() => { bar.style.width='100%'; setTimeout(()=>this.submit(), 400); }, 3800);
+});
+
+// UPI form → loading state
+document.getElementById('upiForm').addEventListener('submit', function(e) {
+  const upi = document.getElementById('upiId').value.trim();
+  if (!upi) { e.preventDefault(); return; }
+  const btn = document.getElementById('upiBtn');
+  btn.innerHTML = '⏳ Sending ₹<%= request.price %> via UPI…'; btn.disabled = true;
+  e.preventDefault();
+  setTimeout(()=>this.submit(), 1800);
+});
+</script>
+
+<%- include('partials/footer') %>

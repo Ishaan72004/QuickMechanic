@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Login – QuickMechanic</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px; background:radial-gradient(ellipse at 30% 20%, rgba(59,130,246,0.08) 0%, transparent 60%), radial-gradient(ellipse at 70% 80%, rgba(99,102,241,0.05) 0%, transparent 60%), var(--bg); }
+    .login-card { width:100%; max-width:420px; }
+    .glow { box-shadow: 0 0 0 1px rgba(59,130,246,0.15), 0 8px 40px rgba(59,130,246,0.12); }
+    .admin-input { width:100%; background:rgba(255,255,255,0.05); border:1.5px solid rgba(255,255,255,0.1); border-radius:10px; padding:11px 14px; color:var(--text); font-size:0.88rem; outline:none; transition:all 0.2s; font-family:'Outfit',sans-serif; }
+    .admin-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,130,246,0.12); background:rgba(255,255,255,0.07); }
+    .admin-input::placeholder { color:var(--muted2); }
+  </style>
+</head>
+<body>
+<div class="login-card fade-up">
+
+  <!-- Logo -->
+  <div style="text-align:center;margin-bottom:28px;">
+    <div style="width:60px;height:60px;background:linear-gradient(135deg,#3b82f6,#2563eb);border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 12px 32px rgba(59,130,246,0.35);font-size:1.6rem;">🔧</div>
+    <h1 style="font-size:1.5rem;font-weight:800;color:white;margin-bottom:4px;font-family:'Outfit',sans-serif;">Admin Portal</h1>
+    <p style="color:var(--muted);font-size:0.82rem;">QuickMechanic Control Panel · Port 3001</p>
+  </div>
+
+  <!-- Card -->
+  <div style="background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:28px;" class="glow">
+
+    <!-- Restricted badge -->
+    <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.18);border-radius:10px;padding:10px 14px;margin-bottom:20px;display:flex;align-items:center;gap:8px;">
+      <span>🛡️</span><span style="color:#93c5fd;font-size:0.78rem;font-weight:600;">Restricted access — Admin credentials only</span>
+    </div>
+
+    <% if(error){ %>
+    <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);border-radius:10px;padding:10px 14px;color:#fca5a5;font-size:0.82rem;margin-bottom:16px;display:flex;align-items:center;gap:6px;">
+      ⚠️ <%= error %>
+    </div>
+    <% } %>
+
+    <form method="POST" action="/login">
+      <div style="margin-bottom:14px;">
+        <label class="label">Admin Email</label>
+        <input type="email" name="email" class="admin-input" placeholder="admin@quickmechanic.in" required autofocus>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label class="label">Password</label>
+        <div style="position:relative;">
+          <input type="password" name="password" id="pwd" class="admin-input" placeholder="••••••••" required style="padding-right:42px;">
+          <button type="button" onclick="const p=document.getElementById('pwd');p.type=p.type==='password'?'text':'password'" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:1rem;">👁</button>
+        </div>
+      </div>
+      <div style="text-align:right;margin-bottom:20px;"><span style="font-size:0.72rem;color:var(--muted2);">Session: 7 days</span></div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">
+        🛡️ Sign In as Admin
+      </button>
+    </form>
+
+    <!-- Default creds -->
+    <div style="margin-top:16px;background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center;">
+      <div style="color:var(--muted2);font-size:0.7rem;margin-bottom:4px;">Default credentials</div>
+      <div style="font-family:'JetBrains Mono',monospace;color:#93c5fd;font-size:0.82rem;font-weight:500;">admin@quickmechanic.in / admin123</div>
+    </div>
+
+    <div style="margin-top:14px;text-align:center;">
+      <a href="http://localhost:3000" style="color:var(--muted2);font-size:0.78rem;text-decoration:none;transition:color 0.2s;" onmouseover="this.style.color='#93c5fd'" onmouseout="this.style.color='var(--muted2)'">
+        ← Customer App (port 3000)
+      </a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

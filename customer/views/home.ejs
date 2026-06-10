@@ -1,0 +1,190 @@
+<%- include('partials/header',{title:'QuickMechanic – Urban Vehicle Repair'}) %>
+
+<!-- HERO -->
+<section style="background:linear-gradient(135deg,#1c1917 0%,#292524 50%,#3c2a1e 100%);min-height:88vh;display:flex;align-items:center;position:relative;overflow:hidden;">
+  <!-- Decorative orbs -->
+  <div style="position:absolute;top:-100px;right:-100px;width:500px;height:500px;background:radial-gradient(circle,rgba(249,115,22,0.15) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="position:absolute;bottom:-80px;left:-80px;width:400px;height:400px;background:radial-gradient(circle,rgba(245,158,11,0.08) 0%,transparent 70%);pointer-events:none;"></div>
+  <!-- Grid lines -->
+  <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(249,115,22,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(249,115,22,0.04) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;"></div>
+
+  <div style="max-width:1200px;margin:0 auto;padding:80px 24px;display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;width:100%;position:relative;">
+    <div class="fade-up">
+      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(249,115,22,0.12);border:1px solid rgba(249,115,22,0.25);border-radius:99px;padding:6px 16px;margin-bottom:24px;">
+        <span style="width:7px;height:7px;background:#4ade80;border-radius:50%;display:inline-block;animation:pulse 2s infinite;"></span>
+        <span style="color:#fdba74;font-size:0.78rem;font-weight:600;">Available 24/7 across India</span>
+      </div>
+
+      <h1 style="font-family:'Sora',sans-serif;font-size:clamp(2.2rem,5vw,3.6rem);font-weight:800;color:white;line-height:1.08;margin-bottom:20px;">
+        Mechanic at your<br><span style="background:linear-gradient(135deg,#f97316,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">location</span> in mins
+      </h1>
+      <p style="color:#a8a29e;font-size:1.05rem;line-height:1.75;margin-bottom:32px;max-width:460px;">
+        Broke down on the road? Request a certified mechanic directly to your GPS location. Transparent pricing, live tracking, pay after repair.
+      </p>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:40px;">
+        <% if(user){ %>
+          <a href="/request" class="btn btn-primary btn-lg">🔧 Request Repair</a>
+          <a href="/dashboard" class="btn btn-ghost btn-lg" style="color:#fdba74;border-color:rgba(249,115,22,0.3);background:rgba(249,115,22,0.08);">📋 My Repairs</a>
+        <% } else { %>
+          <a href="/register" class="btn btn-primary btn-lg">🚀 Get Started Free</a>
+          <a href="/login" class="btn btn-ghost btn-lg" style="color:#fdba74;border-color:rgba(249,115,22,0.3);background:rgba(249,115,22,0.08);">Login</a>
+        <% } %>
+      </div>
+
+      <!-- Stats -->
+      <div style="display:flex;gap:32px;">
+        <% [{v:stats.total+'+',l:'Repairs Done'},{v:stats.users+'+',l:'Customers'},{v:'24/7',l:'Support'}].forEach(s=>{ %>
+        <div>
+          <div style="font-family:'Sora',sans-serif;font-size:1.6rem;font-weight:800;color:white;"><%= s.v %></div>
+          <div style="color:#78716c;font-size:0.78rem;margin-top:2px;"><%= s.l %></div>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <!-- Hero card -->
+    <div style="display:flex;justify-content:center;" class="float">
+      <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:24px;padding:28px;width:100%;max-width:360px;backdrop-filter:blur(8px);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <div style="font-family:'Sora',sans-serif;color:white;font-weight:700;">Live Repair Tracking</div>
+          <span style="background:rgba(74,222,128,0.15);color:#4ade80;font-size:0.7rem;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid rgba(74,222,128,0.3);">● LIVE</span>
+        </div>
+        <!-- Mechanic card -->
+        <div style="background:rgba(249,115,22,0.12);border:1px solid rgba(249,115,22,0.2);border-radius:14px;padding:14px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:40px;height:40px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">🔧</div>
+            <div>
+              <div style="color:white;font-weight:700;font-size:0.9rem;">Raj Kumar</div>
+              <div style="color:#fdba74;font-size:0.75rem;">★ 4.9 · Certified Mechanic</div>
+            </div>
+            <div style="margin-left:auto;text-align:right;">
+              <div style="color:#4ade80;font-size:0.75rem;font-weight:700;">ETA</div>
+              <div style="color:white;font-weight:800;font-size:1rem;">18 min</div>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <% [['Issue','Flat Tyre'],['Price','₹100'],['Payment','UPI ✓'],['Status','Accepted']].forEach(([k,v])=>{ %>
+          <div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;">
+            <div style="color:#78716c;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;"><%= k %></div>
+            <div style="color:white;font-weight:700;font-size:0.88rem;"><%= v %></div>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section style="max-width:1200px;margin:0 auto;padding:80px 24px;">
+  <div style="text-align:center;margin-bottom:52px;">
+    <div style="display:inline-block;background:#fff7ed;border:1px solid #fed7aa;border-radius:99px;padding:4px 14px;font-size:0.72rem;font-weight:700;color:#9a3412;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.08em;">Simple Process</div>
+    <h2 style="font-family:'Sora',sans-serif;font-size:2.2rem;font-weight:800;color:#1c1917;">How it works</h2>
+    <p style="color:#78716c;margin-top:8px;">Back on the road in 4 simple steps</p>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;">
+    <% [
+      {n:'01',icon:'👤',t:'Register',d:'Create your free account in 30 seconds.'},
+      {n:'02',icon:'📍',t:'Pin Location',d:'Drop your pin on the map or use GPS.'},
+      {n:'03',icon:'⚡',t:'Get Mechanic',d:'Nearest certified mechanic dispatched instantly.'},
+      {n:'04',icon:'💳',t:'Pay & Go',d:'Pay via UPI, card or cash after repair.'},
+    ].forEach(s=>{ %>
+    <div class="card card-hover" style="padding:28px 22px;text-align:center;">
+      <div style="width:44px;height:44px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin:0 auto 14px;">
+        <%= s.icon %>
+      </div>
+      <div style="font-size:0.65rem;font-weight:800;color:#f97316;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px;"><%= s.n %></div>
+      <h3 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1rem;color:#1c1917;margin-bottom:6px;"><%= s.t %></h3>
+      <p style="font-size:0.82rem;color:#78716c;line-height:1.6;"><%= s.d %></p>
+    </div>
+    <% }) %>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section style="background:linear-gradient(135deg,#fff7ed,#fef3c7);padding:80px 0;">
+  <div style="max-width:1200px;margin:0 auto;padding:0 24px;">
+    <div style="text-align:center;margin-bottom:48px;">
+      <h2 style="font-family:'Sora',sans-serif;font-size:2.2rem;font-weight:800;color:#1c1917;">Our Services</h2>
+      <p style="color:#78716c;margin-top:8px;">All repairs at your location. No workshop visits needed.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;">
+      <% [
+        {i:'🔩',n:'Puncture Fix',p:'₹100'},
+        {i:'🔋',n:'Battery Service',p:'₹500'},
+        {i:'⚙️',n:'Engine Check',p:'₹350'},
+        {i:'🛑',n:'Brake Repair',p:'₹400'},
+        {i:'🛢️',n:'Oil Change',p:'₹250'},
+        {i:'❄️',n:'AC Service',p:'₹800+'},
+        {i:'💡',n:'Electrical Fix',p:'₹200'},
+        {i:'🚿',n:'Wash & Clean',p:'₹150'},
+      ].forEach(s=>{ %>
+      <div class="card card-hover" style="padding:20px;text-align:center;">
+        <div style="font-size:1.8rem;margin-bottom:8px;"><%= s.i %></div>
+        <div style="font-weight:700;font-size:0.88rem;color:#1c1917;margin-bottom:3px;"><%= s.n %></div>
+        <div style="font-weight:700;font-size:0.82rem;color:#f97316;"><%= s.p %></div>
+      </div>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<!-- PAYMENT -->
+<section style="max-width:1200px;margin:0 auto;padding:80px 24px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;">
+    <div>
+      <div style="display:inline-block;background:#fff7ed;border:1px solid #fed7aa;border-radius:99px;padding:4px 14px;font-size:0.72rem;font-weight:700;color:#9a3412;margin-bottom:16px;text-transform:uppercase;letter-spacing:0.08em;">💳 Secure Payments</div>
+      <h2 style="font-family:'Sora',sans-serif;font-size:2rem;font-weight:800;color:#1c1917;margin-bottom:14px;">Pay your way.<br>After the repair.</h2>
+      <p style="color:#78716c;line-height:1.7;margin-bottom:24px;">No advance payments, ever. You only pay once your vehicle is back on the road.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <% [['📱','UPI Payments','GPay, PhonePe, Paytm, BHIM — instant transfer'],
+            ['💳','Debit & Credit Cards','Visa, Mastercard, RuPay — all accepted'],
+            ['💵','Cash on Site','Pay the mechanic directly after repair']].forEach(([i,t,d])=>{ %>
+        <div style="display:flex;gap:12px;align-items:flex-start;background:white;border:1px solid #e7e5e4;border-radius:12px;padding:12px 14px;">
+          <span style="font-size:1.3rem;flex-shrink:0;"><%= i %></span>
+          <div><div style="font-weight:700;font-size:0.9rem;color:#1c1917;margin-bottom:2px;"><%= t %></div><div style="font-size:0.8rem;color:#78716c;"><%= d %></div></div>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+    <div class="card" style="padding:32px;border-color:#fed7aa;background:linear-gradient(135deg,#fff7ed,#fef3c7);">
+      <div style="text-align:center;font-size:3.5rem;margin-bottom:16px;" class="float">💳</div>
+      <h3 style="font-family:'Sora',sans-serif;font-weight:800;text-align:center;color:#1c1917;margin-bottom:20px;">Pay with Confidence</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <% [['🔒','SSL encrypted payment processing'],
+            ['✅','Pay only after repair is complete'],
+            ['🧾','Instant digital receipt generated'],
+            ['↩️','Fair refund policy, no hidden charges']].forEach(([i,t])=>{ %>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:white;border-radius:10px;border:1px solid rgba(249,115,22,0.15);">
+          <span><%= i %></span><span style="font-size:0.85rem;font-weight:500;color:#44403c;"><%= t %></span>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section style="margin:0 24px 80px;max-width:1200px;margin-left:auto;margin-right:auto;">
+  <div style="background:linear-gradient(135deg,#f97316,#ea580c,#dc2626);border-radius:24px;padding:64px 48px;text-align:center;position:relative;overflow:hidden;">
+    <div style="position:absolute;top:-60px;right:-60px;width:260px;height:260px;background:rgba(255,255,255,0.06);border-radius:50%;pointer-events:none;"></div>
+    <div style="position:absolute;bottom:-40px;left:-40px;width:200px;height:200px;background:rgba(0,0,0,0.08);border-radius:50%;pointer-events:none;"></div>
+    <div style="position:relative;">
+      <div style="font-size:3rem;margin-bottom:16px;" class="float">🚗</div>
+      <h2 style="font-family:'Sora',sans-serif;font-size:2.2rem;font-weight:800;color:white;margin-bottom:12px;">Stuck on the road?</h2>
+      <p style="color:rgba(255,255,255,0.8);font-size:1rem;margin-bottom:28px;max-width:440px;margin-left:auto;margin-right:auto;">Register free and get a mechanic to your exact location in minutes.</p>
+      <% if(user){ %>
+        <a href="/request" class="btn btn-dark btn-lg">🔧 Request Repair Now</a>
+      <% } else { %>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <a href="/register" class="btn btn-dark btn-lg">🚀 Register Free</a>
+          <a href="/login" class="btn btn-lg" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(255,255,255,0.3);">Login</a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

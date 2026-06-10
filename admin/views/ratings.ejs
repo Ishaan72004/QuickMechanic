@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ratings – Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+<%- include('partials/sidebar',{active:'ratings'}) %>
+<main class="main-content">
+
+  <div style="margin-bottom:28px;" class="fade-up">
+    <h1 style="font-size:1.5rem;font-weight:800;color:white;">⭐ Ratings & Reviews</h1>
+    <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Customer feedback across all completed repairs</p>
+  </div>
+
+  <!-- Summary Cards -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;" class="fade-up">
+    <div class="stat-card" style="cursor:default;">
+      <div class="stat-icon" style="background:rgba(251,191,36,0.1);">⭐</div>
+      <div class="stat-value" style="color:#fbbf24;font-size:2rem;"><%= avgRating.avg || '—' %></div>
+      <div class="stat-label">Average Rating</div>
+    </div>
+    <div class="stat-card" style="cursor:default;">
+      <div class="stat-icon" style="background:rgba(34,197,94,0.1);">📝</div>
+      <div class="stat-value" style="color:#22c55e;"><%= avgRating.total || 0 %></div>
+      <div class="stat-label">Total Reviews</div>
+    </div>
+    <div class="stat-card" style="cursor:default;">
+      <div class="stat-icon" style="background:rgba(59,130,246,0.1);">🌟</div>
+      <div class="stat-value" style="color:#3b82f6;"><%= ratings.filter(r=>r.stars===5).length %></div>
+      <div class="stat-label">5-Star Reviews</div>
+    </div>
+    <div class="stat-card" style="cursor:default;">
+      <div class="stat-icon" style="background:rgba(239,68,68,0.1);">😞</div>
+      <div class="stat-value" style="color:#ef4444;"><%= ratings.filter(r=>r.stars<=2).length %></div>
+      <div class="stat-label">Low Ratings (≤2)</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;" class="fade-up">
+
+    <!-- Star distribution chart -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">📊 Rating Distribution</span></div>
+      <div style="padding:16px;">
+        <% for(let star=5;star>=1;star--){ %>
+        <% const cnt = ratings.filter(r=>r.stars===star).length; %>
+        <% const pct = avgRating.total ? Math.round((cnt/avgRating.total)*100) : 0; %>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span style="color:#fbbf24;font-size:0.85rem;width:14px;text-align:right;font-weight:700;"><%= star %></span>
+          <span style="color:#fbbf24;font-size:0.75rem;">★</span>
+          <div style="flex:1;background:var(--border);border-radius:99px;height:8px;overflow:hidden;">
+            <div style="height:100%;border-radius:99px;background:linear-gradient(90deg,#fbbf24,#f59e0b);width:<%= pct %>%;transition:width 0.8s ease;"></div>
+          </div>
+          <span style="font-size:0.75rem;color:var(--muted);min-width:28px;text-align:right;"><%= cnt %></span>
+        </div>
+        <% } %>
+        <% if(!avgRating.total){ %><div style="color:var(--muted2);font-size:0.82rem;text-align:center;padding:12px;">No reviews yet</div><% } %>
+
+        <!-- Big average display -->
+        <div style="text-align:center;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+          <div style="font-size:3rem;font-weight:800;color:#fbbf24;font-family:'Sora',sans-serif;line-height:1;"><%= avgRating.avg || '—' %></div>
+          <div style="color:#fbbf24;font-size:1.2rem;margin:4px 0;">
+            <% const avg = avgRating.avg || 0; %>
+            <% for(let i=1;i<=5;i++){ %><span style="color:<%= i<=Math.round(avg)?'#fbbf24':'rgba(255,255,255,0.15)' %>;">★</span><% } %>
+          </div>
+          <div style="color:var(--muted);font-size:0.78rem;">based on <%= avgRating.total || 0 %> reviews</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reviews list -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">💬 All Reviews</span></div>
+      <div style="overflow-x:auto;">
+        <% if(!ratings.length){ %>
+        <div style="padding:40px;text-align:center;color:var(--muted2);">No reviews yet. Customers rate after repair completion.</div>
+        <% } else { %>
+        <table class="tbl">
+          <thead><tr><th>Req#</th><th>Customer</th><th>Vehicle</th><th>Rating</th><th>Comment</th><th>Date</th></tr></thead>
+          <tbody>
+            <% ratings.forEach(r=>{ %>
+            <tr>
+              <td><a href="/request/<%= r.request_id %>">#<%= r.request_id %></a></td>
+              <td style="font-weight:600;white-space:nowrap;"><%= r.user_name||'Customer' %></td>
+              <td style="color:var(--muted);"><%= r.vehicle_type %></td>
+              <td>
+                <div style="display:flex;gap:1px;align-items:center;">
+                  <% for(let i=1;i<=5;i++){ %><span style="color:<%= i<=r.stars?'#fbbf24':'rgba(255,255,255,0.1)' %>;font-size:0.9rem;">★</span><% } %>
+                  <span style="color:var(--muted);font-size:0.72rem;margin-left:4px;"><%= r.stars %>/5</span>
+                </div>
+              </td>
+              <td style="color:var(--muted);font-style:italic;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<%= r.comment %>">
+                <%= r.comment || '—' %>
+              </td>
+              <td style="color:var(--muted2);font-size:0.75rem;white-space:nowrap;"><%= new Date(r.created_at).toLocaleDateString('en-IN') %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<%- include('partials/header',{title:'About QuickMechanic'}) %>
+<div style="background:linear-gradient(135deg,#1c1917,#292524);padding:64px 24px;text-align:center;color:white;">
+  <div style="font-size:3rem;margin-bottom:12px;">🔧</div>
+  <h1 style="font-family:'Sora',sans-serif;font-size:2.5rem;font-weight:800;margin-bottom:10px;">About <span style="color:#f97316;">QuickMechanic</span></h1>
+  <p style="color:#a8a29e;font-size:1rem;max-width:480px;margin:0 auto;">Revolutionizing roadside vehicle repair across India.</p>
+</div>
+<div style="max-width:900px;margin:0 auto;padding:60px 24px 80px;display:flex;flex-direction:column;gap:20px;">
+  <% [
+    {t:'🚧 The Problem',c:'#ef4444',d:'Every day, millions of Indians are stranded due to vehicle breakdowns. Finding a reliable mechanic quickly is frustrating, expensive, and often unsafe — especially for solo travelers in unfamiliar areas.'},
+    {t:'💡 Our Solution',c:'#22c55e',d:'QuickMechanic connects stranded vehicle owners with certified nearby mechanics in real time. GPS location pinning, live status tracking, secure payments — all in one platform.'},
+    {t:'⚡ Key Features',c:'#f97316',d:null,list:['🗺️ Real-time GPS pin-drop on interactive Leaflet map','🔐 Secure login with bcrypt password hashing','💳 UPI, Card & Cash payment options','📊 Live status tracking with progress steps','🤖 AI chatbot for instant cost estimates','🚨 Urgency flagging for priority dispatch','🛡️ Separate admin panel on port 3001','🗄️ SQLite database (sql.js — no C++ needed)']},
+    {t:'🛠️ Tech Stack',c:'#3b82f6',d:null,chips:['Node.js','Express.js','EJS Templates','Tailwind CSS','Leaflet.js','sql.js SQLite','bcryptjs','express-session']},
+    {t:'🚀 Future Scope',c:'#a78bfa',d:null,list:['📱 Native iOS & Android app with push notifications','🔴 Real-time mechanic GPS live tracking on map','💳 Razorpay / Stripe production payment gateway','⭐ Mechanic ratings and review system','🤖 AI photo-based problem diagnosis','📦 Fleet owner subscription plans']},
+  ].forEach(s=>{ %>
+  <div class="card" style="padding:28px;border-left:4px solid <%= s.c %>;">
+    <h2 style="font-family:'Sora',sans-serif;font-size:1.3rem;font-weight:800;color:#1c1917;margin-bottom:12px;"><%= s.t %></h2>
+    <% if(s.d){ %><p style="color:#78716c;line-height:1.75;"><%= s.d %></p><% } %>
+    <% if(s.list){ %><div style="display:flex;flex-direction:column;gap:8px;"><% s.list.forEach(i=>{ %><div style="display:flex;gap:10px;align-items:flex-start;font-size:0.88rem;color:#44403c;"><span style="flex-shrink:0;"><%= i.split(' ')[0] %></span><span><%= i.split(' ').slice(1).join(' ') %></span></div><% }) %></div><% } %>
+    <% if(s.chips){ %><div style="display:flex;flex-wrap:wrap;gap:8px;"><% s.chips.forEach(c=>{ %><span style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:4px 12px;font-size:0.8rem;font-weight:600;color:#9a3412;"><%= c %></span><% }) %></div><% } %>
+  </div>
+  <% }) %>
+  <div class="card" style="padding:48px;text-align:center;background:linear-gradient(135deg,#f97316,#ea580c);border:none;">
+    <h2 style="font-family:'Sora',sans-serif;font-size:1.8rem;font-weight:800;color:white;margin-bottom:10px;">Ready to try it?</h2>
+    <p style="color:rgba(255,255,255,0.8);margin-bottom:20px;">Get a mechanic at your location in minutes.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <a href="/register" class="btn btn-dark">🚀 Register Free</a>
+      <a href="http://localhost:3001" target="_blank" class="btn btn-lg" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(255,255,255,0.3);">🛡️ Admin Panel</a>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

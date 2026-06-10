@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Payments – Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+<%- include('partials/sidebar',{active:'payments'}) %>
+<main class="main-content">
+  <% const total = payments.reduce((s,p)=>s+Number(p.amount),0); %>
+  <% const byMethod = {}; payments.forEach(p=>{byMethod[p.method]=(byMethod[p.method]||0)+Number(p.amount);}); %>
+
+  <div style="margin-bottom:24px;" class="fade-up">
+    <h1 style="font-size:1.5rem;font-weight:800;color:white;">Payments</h1>
+    <p style="color:var(--muted);font-size:0.82rem;margin-top:2px;"><%= payments.length %> transactions · Total: <span style="color:#22c55e;font-weight:700;">₹<%= total %></span></p>
+  </div>
+
+  <!-- Revenue cards -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;" class="fade-up">
+    <% [
+      {i:'📱',l:'UPI',    k:'upi',   c:'#3b82f6'},
+      {i:'💳',l:'Card',   k:'card',  c:'#a78bfa'},
+      {i:'💵',l:'Cash',   k:'cash',  c:'#f59e0b'},
+      {i:'💰',l:'Total',  k:'total', c:'#22c55e'},
+    ].forEach(m=>{ %>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(255,255,255,0.04);font-size:1.2rem;"><%= m.i %></div>
+      <div class="stat-value" style="color:<%= m.c %>;font-size:1.4rem;">₹<%= m.k==='total'?total:(byMethod[m.k]||0) %></div>
+      <div class="stat-label"><%= m.l %></div>
+    </div>
+    <% }) %>
+  </div>
+
+  <% if(!payments.length){ %>
+  <div class="panel" style="padding:48px;text-align:center;color:var(--muted2);">No payments recorded yet.</div>
+  <% } else { %>
+  <div class="panel fade-up">
+    <div style="overflow-x:auto;">
+      <table class="tbl">
+        <thead><tr>
+          <th>Txn ID</th><th>Req#</th><th>Customer</th><th>Problem</th>
+          <th>Amount</th><th>Method</th><th>Details</th><th>Date</th>
+        </tr></thead>
+        <tbody>
+          <% payments.forEach(p=>{ %>
+          <tr>
+            <td style="font-family:'JetBrains Mono',monospace;color:var(--muted2);font-size:0.72rem;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<%= p.transaction_id %>"><%= p.transaction_id %></td>
+            <td><a href="/request/<%= p.request_id %>">#<%= p.request_id %></a></td>
+            <td style="font-weight:600;"><%= p.name %></td>
+            <td style="color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<%= p.problem %>"><%= p.problem %></td>
+            <td style="color:#22c55e;font-weight:800;font-size:1rem;">₹<%= p.amount %></td>
+            <td style="color:var(--muted);"><%= p.method==='upi'?'📱 UPI':p.method==='card'?'💳 Card':'💵 Cash' %></td>
+            <td style="color:var(--muted2);font-size:0.78rem;font-family:'JetBrains Mono',monospace;"><% if(p.upi_id){%><%= p.upi_id %><%}else if(p.card_last4){%>****<%= p.card_last4 %><%}else{%>—<%}%></td>
+            <td style="color:var(--muted2);font-size:0.78rem;white-space:nowrap;"><%= new Date(p.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <% } %>
+</main>
+</div>
+</body></html>

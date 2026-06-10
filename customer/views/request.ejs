@@ -1,0 +1,255 @@
+<%- include('partials/header',{title:'Request Repair'}) %>
+
+<div style="max-width:1100px;margin:0 auto;padding:40px 24px 80px;">
+  <div style="margin-bottom:32px;">
+    <h1 style="font-family:'Sora',sans-serif;font-size:2rem;font-weight:800;color:#1c1917;">Request a Repair</h1>
+    <p style="color:#78716c;margin-top:6px;">Fill in details, pin your location, upload a photo of the issue</p>
+  </div>
+
+  <% if(error){ %>
+  <div class="flash flash-error" style="margin-bottom:20px;">⚠️ <%= error %></div>
+  <% } %>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;">
+
+    <!-- ── FORM ── -->
+    <div class="card" style="padding:32px;">
+      <form method="POST" action="/request" enctype="multipart/form-data">
+
+        <!-- Name -->
+        <div style="margin-bottom:18px;">
+          <label class="label">Your Name *</label>
+          <input type="text" name="name" class="input" placeholder="e.g. Rahul Sharma" required value="<%= user ? user.name : '' %>">
+        </div>
+
+        <!-- Vehicle -->
+        <div style="margin-bottom:18px;">
+          <label class="label">Vehicle Type *</label>
+          <select name="vehicle_type" id="vehicleType" class="input" required onchange="updatePrice()">
+            <option value="">Select your vehicle</option>
+            <% [['🚗','Car'],['🏍️','Bike'],['🛵','Scooter'],['🛺','Auto'],['🚙','SUV'],['🚛','Truck']].forEach(([i,v])=>{ %>
+            <option value="<%= v %>"><%= i %> <%= v %></option>
+            <% }) %>
+          </select>
+        </div>
+
+        <!-- Problem chips -->
+        <div style="margin-bottom:18px;">
+          <label class="label">What's the problem? *</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <% [
+              {e:'🔩',l:'Puncture',v:'Puncture on tyre'},
+              {e:'🔋',l:'Battery',v:'Battery dead, car won\'t start'},
+              {e:'🛑',l:'Brakes',v:'Brake issue, squeaking sound'},
+              {e:'⚙️',l:'Engine',v:'Engine making strange noise'},
+              {e:'🛢️',l:'Oil Leak',v:'Engine oil leaking'},
+              {e:'❄️',l:'AC',v:'AC not cooling'},
+              {e:'🔩',l:'Clutch',v:'Clutch slipping'},
+              {e:'💡',l:'Electrical',v:'Electrical issue, lights not working'},
+              {e:'🌡️',l:'Overheating',v:'Engine overheating'},
+              {e:'⛽',l:'Fuel Issue',v:'Fuel related problem'},
+              {e:'🚗',l:'Other',v:''},
+            ].forEach(p=>{ %>
+            <button type="button" class="problem-chip" onclick="selectProblem(this)" data-val="<%= p.v %>">
+              <%= p.e %> <%= p.l %>
+            </button>
+            <% }) %>
+          </div>
+          <textarea name="problem" id="problemText" class="input" rows="3"
+            placeholder="Describe your issue..." required style="resize:vertical;"
+            oninput="updatePrice()"></textarea>
+        </div>
+
+        <!-- LIVE PRICE PREVIEW CARD -->
+        <div id="priceCard" style="display:none;margin-bottom:18px;background:linear-gradient(135deg,#fff7ed,#fef3c7);border:1px solid #fed7aa;border-radius:14px;padding:14px 16px;">
+          <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#a8a29e;margin-bottom:8px;">SMART PRICE ESTIMATE</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-family:'Sora',sans-serif;font-size:2rem;font-weight:800;color:#f97316;" id="priceVal">₹300</div>
+              <div style="font-size:0.75rem;color:#78716c;" id="priceBreakdown">Base price</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.78rem;font-weight:600;color:#1c1917;">⏱️ Est. time</div>
+              <div style="font-size:1.1rem;font-weight:800;color:#2563eb;" id="timeVal">30 min</div>
+            </div>
+          </div>
+          <div id="priceTags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+        </div>
+
+        <!-- Location -->
+        <div style="margin-bottom:18px;">
+          <label class="label">Location Description *</label>
+          <input type="text" name="location_text" id="locationText" class="input" placeholder="e.g. Near India Gate, New Delhi" required>
+        </div>
+
+        <!-- Urgency -->
+        <div style="margin-bottom:18px;">
+          <label class="label">Urgency Level</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label style="cursor:pointer;">
+              <input type="radio" name="urgency" value="normal" checked style="display:none;" id="urgNorm">
+              <div id="lblNorm" style="border:2px solid #f97316;background:#fff7ed;color:#9a3412;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;">🟢 Normal</div>
+            </label>
+            <label style="cursor:pointer;">
+              <input type="radio" name="urgency" value="urgent" style="display:none;" id="urgUrg">
+              <div id="lblUrg" style="border:2px solid #e7e5e4;background:white;color:#78716c;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;">🔴 Urgent (+50%)</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- IMAGE UPLOAD -->
+        <div style="margin-bottom:24px;">
+          <label class="label">Upload Vehicle Photo <span style="color:#a8a29e;font-weight:400;">(optional)</span></label>
+          <div id="uploadZone" style="border:2px dashed #fed7aa;border-radius:12px;padding:24px;text-align:center;background:#fff7ed;cursor:pointer;transition:all 0.2s;" onclick="document.getElementById('vehicleImage').click()" ondragover="event.preventDefault();this.style.borderColor='#f97316'" ondrop="handleDrop(event)">
+            <div id="uploadPlaceholder">
+              <div style="font-size:2rem;margin-bottom:6px;">📸</div>
+              <div style="font-weight:600;color:#9a3412;font-size:0.88rem;">Click to upload or drag & drop</div>
+              <div style="font-size:0.75rem;color:#a8a29e;margin-top:3px;">JPG, PNG, WEBP · Max 5MB</div>
+            </div>
+            <img id="imagePreview" style="display:none;max-width:100%;max-height:160px;border-radius:8px;object-fit:cover;" />
+          </div>
+          <input type="file" id="vehicleImage" name="vehicle_image" accept="image/*" style="display:none;" onchange="previewImage(this)">
+        </div>
+
+        <input type="hidden" name="latitude"  id="latIn" value="20.5937">
+        <input type="hidden" name="longitude" id="lngIn" value="78.9629">
+
+        <div id="pinStatus" style="display:none;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 12px;font-size:0.8rem;color:#166534;font-weight:600;margin-bottom:16px;">
+          📍 Location pinned on map ✓
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;font-size:0.95rem;padding:14px;">
+          🔧 Submit Repair Request
+        </button>
+      </form>
+    </div>
+
+    <!-- ── MAP ── -->
+    <div>
+      <div class="card" style="padding:24px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <h2 style="font-family:'Sora',sans-serif;font-weight:700;font-size:1.1rem;color:#1c1917;">📍 Pin Your Location</h2>
+          <button type="button" onclick="useGPS()" id="gpsBtn" class="btn btn-ghost btn-sm">📍 Use GPS</button>
+        </div>
+        <p style="font-size:0.8rem;color:#a8a29e;margin-bottom:12px;">Click anywhere on the map to set your repair location</p>
+        <div id="map" style="height:420px;border-radius:10px;overflow:hidden;"></div>
+        <div style="margin-top:8px;text-align:center;font-size:0.72rem;color:#a8a29e;" id="coordDisplay">
+          Click the map to drop your location pin
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── MAP ──
+const map = L.map('map').setView([20.5937,78.9629],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let marker;
+
+function setLocation(lat,lng,label) {
+  if(marker) map.removeLayer(marker);
+  marker = L.marker([lat,lng]).addTo(map).bindPopup('<strong>📍 Your Location</strong><br>'+(label||'')).openPopup();
+  map.setView([lat,lng],15);
+  document.getElementById('latIn').value = lat;
+  document.getElementById('lngIn').value = lng;
+  document.getElementById('coordDisplay').textContent = lat.toFixed(5)+'°N, '+lng.toFixed(5)+'°E';
+  document.getElementById('pinStatus').style.display = 'block';
+}
+
+map.on('click', e => setLocation(e.latlng.lat, e.latlng.lng, document.getElementById('locationText').value));
+
+function useGPS() {
+  const btn = document.getElementById('gpsBtn');
+  btn.textContent = '⏳ Locating...'; btn.disabled = true;
+  navigator.geolocation?.getCurrentPosition(
+    p => { setLocation(p.coords.latitude, p.coords.longitude, 'My Location'); btn.textContent='✅ Located!'; btn.style.color='#16a34a'; btn.style.borderColor='#16a34a'; },
+    () => { btn.textContent='❌ Denied'; btn.disabled=false; setTimeout(()=>{btn.textContent='📍 Use GPS';btn.style.cssText='';},2500); }
+  );
+}
+
+// ── PROBLEM CHIP ──
+function selectProblem(el) {
+  document.querySelectorAll('.problem-chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  const val = el.getAttribute('data-val');
+  if(val) document.getElementById('problemText').value = val;
+  updatePrice();
+}
+
+// ── LIVE PRICE PREVIEW ──
+let priceDebounce;
+function updatePrice() {
+  clearTimeout(priceDebounce);
+  priceDebounce = setTimeout(async () => {
+    const problem      = document.getElementById('problemText').value;
+    const vehicle_type = document.getElementById('vehicleType').value || 'Car';
+    const urgency      = document.getElementById('urgUrg').checked ? 'urgent' : 'normal';
+    if (problem.length < 3) { document.getElementById('priceCard').style.display='none'; return; }
+    try {
+      const r = await fetch(`/api/price-preview?problem=${encodeURIComponent(problem)}&urgency=${urgency}&vehicle_type=${encodeURIComponent(vehicle_type)}`);
+      const d = await r.json();
+      document.getElementById('priceCard').style.display = 'block';
+      document.getElementById('priceVal').textContent  = '₹' + d.price;
+      document.getElementById('timeVal').textContent   = d.time + ' min';
+
+      // Tags
+      const tags = [];
+      if (urgency === 'urgent') tags.push('<span style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:99px;padding:2px 8px;font-size:0.7rem;font-weight:600;">🔴 Urgent +50%</span>');
+      if (vehicle_type === 'SUV')   tags.push('<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:99px;padding:2px 8px;font-size:0.7rem;font-weight:600;">SUV ×1.2</span>');
+      if (vehicle_type === 'Truck') tags.push('<span style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:99px;padding:2px 8px;font-size:0.7rem;font-weight:600;">Truck ×1.5</span>');
+      if (vehicle_type === 'Bike')  tags.push('<span style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;border-radius:99px;padding:2px 8px;font-size:0.7rem;font-weight:600;">Bike ×0.7</span>');
+      document.getElementById('priceTags').innerHTML = tags.join('');
+
+      // Breakdown text
+      let label = 'General repair';
+      if(problem.toLowerCase().includes('puncture')||problem.toLowerCase().includes('tyre')) label='Puncture/Tyre fix';
+      else if(problem.toLowerCase().includes('battery')) label='Battery service';
+      else if(problem.toLowerCase().includes('brake'))   label='Brake repair';
+      else if(problem.toLowerCase().includes('engine')||problem.toLowerCase().includes('oil')) label='Engine/Oil service';
+      else if(problem.toLowerCase().includes('ac'))      label='AC service';
+      else if(problem.toLowerCase().includes('clutch'))  label='Clutch repair';
+      document.getElementById('priceBreakdown').textContent = label + ' · ' + vehicle_type;
+    } catch(e) {}
+  }, 300);
+}
+
+// ── URGENCY TOGGLE ──
+document.querySelectorAll('[name="urgency"]').forEach(r=>{
+  r.addEventListener('change', () => {
+    const isUrg = document.getElementById('urgUrg').checked;
+    document.getElementById('lblNorm').style.cssText = !isUrg
+      ? 'border:2px solid #f97316;background:#fff7ed;color:#9a3412;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;'
+      : 'border:2px solid #e7e5e4;background:white;color:#78716c;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;';
+    document.getElementById('lblUrg').style.cssText = isUrg
+      ? 'border:2px solid #ef4444;background:#fef2f2;color:#991b1b;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;'
+      : 'border:2px solid #e7e5e4;background:white;color:#78716c;border-radius:12px;padding:12px;text-align:center;font-size:0.85rem;font-weight:700;transition:all 0.2s;';
+    updatePrice();
+  });
+});
+
+// ── IMAGE UPLOAD ──
+function previewImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    document.getElementById('uploadPlaceholder').style.display = 'none';
+    const img = document.getElementById('imagePreview');
+    img.src = e.target.result;
+    img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleDrop(event) {
+  event.preventDefault();
+  const file = event.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    document.getElementById('vehicleImage').files = event.dataTransfer.files;
+    previewImage({ files: event.dataTransfer.files });
+  }
+}
+</script>
+
+<%- include('partials/footer') %>

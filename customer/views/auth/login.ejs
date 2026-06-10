@@ -1,0 +1,62 @@
+<%- include('../partials/header',{title:'Login – QuickMechanic'}) %>
+
+<div style="min-height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:40px 24px;background:linear-gradient(135deg,#fff7ed 0%,#fafaf9 50%,#fef3c7 100%);">
+  <div style="width:100%;max-width:460px;">
+
+    <!-- Logo block -->
+    <div style="text-align:center;margin-bottom:32px;">
+      <div style="width:64px;height:64px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 12px 32px rgba(249,115,22,0.3);font-size:1.8rem;">🔧</div>
+      <h1 style="font-family:'Sora',sans-serif;font-size:1.75rem;font-weight:800;color:#1c1917;margin-bottom:6px;">Welcome back</h1>
+      <p style="color:#78716c;font-size:0.9rem;">Sign in to track your repairs</p>
+    </div>
+
+    <div class="card" style="padding:32px;border-color:#fed7aa;">
+      <% if(error){ %>
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:11px 14px;color:#dc2626;font-size:0.85rem;margin-bottom:20px;display:flex;align-items:center;gap:8px;">
+        <span>⚠️</span> <%= error %>
+      </div>
+      <% } %>
+
+      <form method="POST" action="/login">
+        <input type="hidden" name="next" value="<%= next %>">
+
+        <div style="margin-bottom:16px;">
+          <label class="label">Email Address</label>
+          <input type="email" name="email" class="input" placeholder="you@example.com" required autofocus>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label class="label">Password</label>
+          <div style="position:relative;">
+            <input type="password" name="password" id="pwd" class="input" placeholder="••••••••" required style="padding-right:44px;">
+            <button type="button" onclick="const p=document.getElementById('pwd');p.type=p.type==='password'?'text':'password'" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;color:#a8a29e;">👁</button>
+          </div>
+        </div>
+
+        <div style="text-align:right;margin-bottom:20px;">
+          <span style="font-size:0.78rem;color:#a8a29e;">Session: 30 days</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;font-size:0.95rem;padding:13px;">
+          🔐 Sign In
+        </button>
+      </form>
+
+      <div style="display:flex;align-items:center;gap:12px;margin:20px 0;">
+        <div style="flex:1;height:1px;background:#e7e5e4;"></div>
+        <span style="color:#a8a29e;font-size:0.78rem;">or</span>
+        <div style="flex:1;height:1px;background:#e7e5e4;"></div>
+      </div>
+
+      <p style="text-align:center;font-size:0.88rem;color:#78716c;">
+        Don't have an account? <a href="/register" style="color:#f97316;font-weight:700;text-decoration:none;">Register Free →</a>
+      </p>
+
+      <div style="margin-top:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;text-align:center;">
+        <span style="font-size:0.75rem;color:#9a3412;">🛡️ Admin? Login at <a href="http://localhost:3001" style="color:#f97316;font-weight:700;">localhost:3001</a></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

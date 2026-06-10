@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Users – Admin</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-layout">
+<%- include('partials/sidebar',{active:'users'}) %>
+<main class="main-content">
+
+  <div style="margin-bottom:24px;" class="fade-up">
+    <h1 style="font-size:1.5rem;font-weight:800;color:white;">Users</h1>
+    <p style="color:var(--muted);font-size:0.82rem;margin-top:2px;"><%= users.length %> registered accounts</p>
+  </div>
+
+  <!-- Summary -->
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;" class="fade-up">
+    <%
+      const roles={admin:0,mechanic:0,customer:0};
+      users.forEach(u=>{if(roles[u.role]!==undefined)roles[u.role]++;});
+    %>
+    <span class="badge b-admin"    style="padding:5px 14px;font-size:0.78rem;">🛡️ <%= roles.admin %> Admin</span>
+    <span class="badge b-mechanic" style="padding:5px 14px;font-size:0.78rem;">🔧 <%= roles.mechanic %> Mechanic</span>
+    <span class="badge b-customer" style="padding:5px 14px;font-size:0.78rem;">👤 <%= roles.customer %> Customer</span>
+  </div>
+
+  <div class="panel fade-up">
+    <div style="overflow-x:auto;">
+      <table class="tbl">
+        <thead><tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Role</th>
+          <th>Requests</th>
+          <th>Joined</th>
+        </tr></thead>
+        <tbody>
+          <% users.forEach(u=>{ %>
+          <tr>
+            <td style="font-weight:700;color:var(--accent);">#<%= u.id %></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,<%=
+                  u.role==='admin'?'#ef4444,#dc2626':u.role==='mechanic'?'#f59e0b,#d97706':'#3b82f6,#2563eb'
+                %>);display:flex;align-items:center;justify-content:center;color:white;font-size:0.8rem;font-weight:800;flex-shrink:0;">
+                  <%= u.name.charAt(0).toUpperCase() %>
+                </div>
+                <div>
+                  <div style="font-weight:700;color:var(--text);"><%= u.name %></div>
+                  <div style="font-size:0.72rem;color:var(--muted);">ID #<%= u.id %></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:0.85rem;color:var(--text);"><%= u.email %></span>
+              </div>
+            </td>
+            <td>
+              <% if(u.phone && u.phone.trim()){ %>
+                <span style="color:var(--text);font-size:0.85rem;"><%= u.phone %></span>
+              <% } else { %>
+                <span style="color:var(--muted2);font-size:0.78rem;">—</span>
+              <% } %>
+            </td>
+            <td>
+              <%if(u.role==='admin'){%>
+                <span class="badge b-admin">🛡️ Admin</span>
+              <%}else if(u.role==='mechanic'){%>
+                <span class="badge b-mechanic">🔧 Mechanic</span>
+              <%}else{%>
+                <span class="badge b-customer">👤 Customer</span>
+              <%}%>
+            </td>
+            <td>
+              <% const userReqs = u.request_count || 0; %>
+              <% if(typeof u.request_count !== 'undefined'){ %>
+                <span style="color:var(--accent);font-weight:700;"><%= u.request_count %></span>
+              <% } else { %>
+                <a href="/requests" style="color:var(--accent);font-size:0.78rem;text-decoration:none;">View →</a>
+              <% } %>
+            </td>
+            <td style="color:var(--muted2);font-size:0.78rem;white-space:nowrap;">
+              <%= new Date(u.created_at).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) %>
+            </td>
+          </tr>
+          <% }) %>
+          <% if(!users.length){ %>
+          <tr><td colspan="7" style="text-align:center;color:var(--muted2);padding:40px;">No users yet</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+</div>
+</body></html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= typeof title!=='undefined'?title:'QuickMechanic' %></title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<!-- Toast container for real-time notifications -->
+<div id="toastContainer" style="position:fixed;top:80px;right:24px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none;"></div>
+
+<nav style="background:white;border-bottom:1px solid #e7e5e4;position:sticky;top:0;z-index:1000;box-shadow:0 1px 12px rgba(0,0,0,0.06);">
+  <div style="max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px;">
+    <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0;">
+      <div style="width:38px;height:38px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;box-shadow:0 4px 12px rgba(249,115,22,0.3);">🔧</div>
+      <div>
+        <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:1.05rem;color:#1c1917;line-height:1;">QuickMechanic</div>
+        <div style="font-size:0.62rem;color:#f97316;font-weight:600;letter-spacing:0.06em;">URBAN REPAIR</div>
+      </div>
+    </a>
+
+    <div style="display:flex;align-items:center;gap:28px;" class="nav-links">
+      <a href="/"         class="nav-link">Home</a>
+      <a href="/request"  class="nav-link">Request</a>
+      <% if(user){ %><a href="/dashboard" class="nav-link">My Repairs</a><% } %>
+      <a href="/about"    class="nav-link">About</a>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;">
+      <% if(user){ %>
+        <!-- Notification Bell -->
+        <div style="position:relative;" id="notifBellWrap">
+          <button id="notifBell" onclick="toggleNotifPanel()" style="position:relative;background:transparent;border:none;cursor:pointer;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;transition:background 0.15s;" onmouseover="this.style.background='#fff7ed'" onmouseout="this.style.background='transparent'">
+            <span style="font-size:1.2rem;">🔔</span>
+            <span id="notifBadge" style="display:none;position:absolute;top:4px;right:4px;background:#ef4444;color:white;font-size:0.55rem;font-weight:800;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:1;" id="notifBadge">0</span>
+          </button>
+          <!-- Notification dropdown -->
+          <div id="notifPanel" style="display:none;position:absolute;top:48px;right:0;width:320px;background:white;border:1px solid #e7e5e4;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,0.12);overflow:hidden;z-index:9999;">
+            <div style="padding:14px 16px;border-bottom:1px solid #f5f5f4;display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-family:'Sora',sans-serif;font-weight:700;font-size:0.9rem;color:#1c1917;">Notifications</span>
+              <button onclick="markAllRead()" style="background:none;border:none;color:#f97316;font-size:0.75rem;font-weight:600;cursor:pointer;">Mark all read</button>
+            </div>
+            <div id="notifList" style="max-height:320px;overflow-y:auto;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:6px 12px;">
+          <div style="width:26px;height:26px;background:linear-gradient(135deg,#f97316,#ea580c);border-radius:6px;display:flex;align-items:center;justify-content:center;color:white;font-size:0.72rem;font-weight:800;"><%= user.name.charAt(0).toUpperCase() %></div>
+          <span style="font-size:0.85rem;font-weight:600;color:#9a3412;"><%= user.name.split(' ')[0] %></span>
+        </div>
+        <a href="/logout" class="btn btn-ghost btn-sm">Logout</a>
+      <% } else { %>
+        <a href="/login"    class="btn btn-ghost btn-sm">Login</a>
+        <a href="/register" class="btn btn-primary btn-sm">Get Started</a>
+      <% } %>
+    </div>
+  </div>
+</nav>
+
+<% if(flash){ %>
+<div style="max-width:1200px;margin:12px auto 0;padding:0 24px;">
+  <div class="flash flash-<%= flash.type %>"><%= flash.type==='error'?'⚠️':'✅' %> <%= flash.msg %></div>
+</div>
+<% } %>
+
+<% if(user){ %>
+<script>
+// Notification system
+let notifOpen = false;
+
+function toggleNotifPanel() {
+  notifOpen = !notifOpen;
+  document.getElementById('notifPanel').style.display = notifOpen ? 'block' : 'none';
+  if (notifOpen) loadNotifications();
+}
+
+async function loadNotifications() {
+  try {
+    const r = await fetch('/api/notifications');
+    const d = await r.json();
+    const list = document.getElementById('notifList');
+    const badge = document.getElementById('notifBadge');
+
+    // Update badge
+    if (d.unread > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = d.unread > 9 ? '9+' : d.unread;
+    } else {
+      badge.style.display = 'none';
+    }
+
+    if (!d.notifications.length) {
+      list.innerHTML = '<div style="padding:24px;text-align:center;color:#a8a29e;font-size:0.85rem;">🔔 No notifications yet</div>';
+      return;
+    }
+
+    list.innerHTML = d.notifications.map(n => `
+      <div style="padding:12px 16px;border-bottom:1px solid #f5f5f4;background:${n.read?'white':'#fff7ed'};" onclick="window.location='/status/${n.request_id||''}'">
+        <div style="font-weight:600;font-size:0.85rem;color:#1c1917;margin-bottom:2px;">${n.title}</div>
+        <div style="font-size:0.78rem;color:#78716c;">${n.message}</div>
+        <div style="font-size:0.68rem;color:#a8a29e;margin-top:4px;">${new Date(n.created_at).toLocaleString('en-IN')}</div>
+      </div>
+    `).join('');
+  } catch(e) {}
+}
+
+async function markAllRead() {
+  await fetch('/notifications/read', { method: 'POST' });
+  document.getElementById('notifBadge').style.display = 'none';
+  loadNotifications();
+}
+
+// Poll for new notifications every 15s
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/notifications');
+    const d = await r.json();
+    const badge = document.getElementById('notifBadge');
+    if (d.unread > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = d.unread > 9 ? '9+' : d.unread;
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch(e) {}
+}, 15000);
+
+// Load badge count on page load
+loadNotifications();
+
+// Close panel on outside click
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('notifBellWrap');
+  if (wrap && !wrap.contains(e.target)) {
+    document.getElementById('notifPanel').style.display = 'none';
+    notifOpen = false;
+  }
+});
+</script>
+<% } %>
+
+<!-- Toast notification function — used globally -->
+<script>
+function showToast(title, message, type='info') {
+  const colors = { success:'#16a34a', error:'#dc2626', info:'#2563eb', warning:'#d97706' };
+  const icons  = { success:'✅', error:'❌', info:'🔔', warning:'⚠️' };
+  const toast  = document.createElement('div');
+  toast.style.cssText = `
+    pointer-events:all;background:white;border:1px solid #e7e5e4;
+    border-left:4px solid ${colors[type]};border-radius:12px;padding:14px 16px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.12);min-width:280px;max-width:340px;
+    animation:slideInRight 0.3s ease;display:flex;align-items:flex-start;gap:10px;
+  `;
+  toast.innerHTML = `
+    <span style="font-size:1.1rem;flex-shrink:0;">${icons[type]}</span>
+    <div style="flex:1;">
+      <div style="font-weight:700;font-size:0.88rem;color:#1c1917;margin-bottom:2px;">${title}</div>
+      <div style="font-size:0.78rem;color:#78716c;">${message}</div>
+    </div>
+    <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:#a8a29e;font-size:0.9rem;flex-shrink:0;padding:0;">✕</button>
+  `;
+  document.getElementById('toastContainer').appendChild(toast);
+  setTimeout(() => toast.style.animation = 'slideOutRight 0.3s ease forwards', 4000);
+  setTimeout(() => toast.remove(), 4400);
+}
+</script>
+<style>
+@keyframes slideInRight  { from { transform:translateX(120%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+@keyframes slideOutRight { from { transform:translateX(0); opacity:1; } to { transform:translateX(120%); opacity:0; } }
+</style>
